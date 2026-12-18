@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Truffillion — *Dig deeper.*
 
-## Getting Started
-
-First, run the development server:
+A daily food-trivia dig. Seven open-ended culinary questions a day, 25 seconds each.
+The rarer your correct answer, the deeper the pig digs, through seven connected
+underground layers down to the Legendary Truffle.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000   (?day=N previews any day outside production)
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No account, database or API key is needed to play. Progress, streaks and stats live in `localStorage`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it fits together
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Area | Where |
+| --- | --- |
+| Question bank: 20 questions, about 1,650 curated answers with aliases and tiers | `src/game/bank/*.ts` (server-only) |
+| Matching: accents, plurals, transliteration skeletons, typo tolerance | `src/game/match.ts` |
+| Daily selection: deterministic, rolls over at 00:00 UTC, least-recently-used rotation | `src/game/daily.ts`, `src/game/calendar.ts` |
+| Rarity: curated estimate, then smoothed observed frequency | `src/game/rarity.ts` |
+| Judge: bank, then observed stats, then optional AI fallback | `src/server/judge.ts` |
+| API | `/api/daily`, `/api/answer`, `/api/submit` (re-judges every answer server-side), `/api/leaderboard` |
+| Renderer: canvas, nearest-neighbour, procedural 64px chunks, parallax | `src/game/render/*` |
+| Pig sprite: composed from parts, auto-outlined, cached per pose | `src/game/render/pig.ts` |
+| Sound: synthesised WebAudio, nothing plays before the first interaction | `src/game/audio.ts` |
+| UI | `src/components/*` |
 
-## Learn More
+The answer bank never ships to the browser. Every guess is judged by the server.
 
-To learn more about Next.js, take a look at the following resources:
+### Adding questions
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Append a `defineQuestion(id, prompt, example, answers)` to a bank file. Each answer line is
+`<tier> Canonical name/alias/alias`, with tier 1 = common through 5 = exceptional.
+Only add answers you are sure are real. Anything unlisted falls through to the AI judge
+(if configured) or counts as a miss.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Optional services
 
-## Deploy on Vercel
+Copy `.env.example` to `.env.local`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Supabase** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`). Run `supabase/schema.sql` first. This enables:
+- persistent plays and daily leaderboards (one per player per day, scored server-side);
+- observed rarity. Once a question has 200 or more plays, its rarity blends the real answer frequency
+  with the curated prior (60 pseudo-plays of smoothing). The reveal then says "FOUND BY … DIGGERS"
+  instead of "EST. …".
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**AI fallback** (`ANTHROPIC_API_KEY`, optional `TRUFFILLION_AI_MODEL`, default `claude-opus-5-5`).
+The fallback is only called for submissions the curated bank doesn't recognise. Results are cached
+in memory, requests are rate-limited per IP, and AI-verified answers are capped at **Rare**, so an
+unverified answer can never earn the top tiers.

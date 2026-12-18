@@ -1,26 +1,207 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-pixel: var(--font-display), ui-monospace, monospace;
+  --font-body: var(--font-body), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #0e0b14;
+  color: #f6e7c8;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-pixel {
+  font-family: var(--font-display), ui-monospace, monospace;
+  line-height: 1.35;
+}
+.font-body {
+  font-family: var(--font-body), ui-monospace, monospace;
+}
+
+canvas.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* hard pixel text shadows */
+.px-shadow {
+  text-shadow: 2px 2px 0 #1a0f0d;
+}
+.px-shadow-lg {
+  text-shadow: 3px 0 0 #1a0f0d, -3px 0 0 #1a0f0d, 0 3px 0 #1a0f0d, 0 -3px 0 #1a0f0d, 3px 3px 0 #1a0f0d, 0 6px 0 #1a0f0d;
+}
+
+/* wordmark */
+.logo {
+  font-size: clamp(22px, 7.4vw, 64px);
+  letter-spacing: 0.02em;
+  color: #fff3d6;
+  text-shadow:
+    0 4px 0 #d9822b,
+    0 8px 0 #7a3a16,
+    4px 0 0 #3a1c10, -4px 0 0 #3a1c10, 0 -4px 0 #3a1c10,
+    4px 4px 0 #3a1c10, -4px 4px 0 #3a1c10, 4px 8px 0 #3a1c10, -4px 8px 0 #3a1c10,
+    0 12px 0 #3a1c10, 4px 12px 0 #1a0f0d, -4px 12px 0 #1a0f0d;
+}
+@media (max-width: 640px) {
+  .logo {
+    text-shadow:
+      0 2px 0 #d9822b, 0 4px 0 #7a3a16,
+      2px 0 0 #3a1c10, -2px 0 0 #3a1c10, 0 -2px 0 #3a1c10,
+      2px 2px 0 #3a1c10, -2px 2px 0 #3a1c10, 2px 4px 0 #3a1c10, -2px 4px 0 #3a1c10, 0 6px 0 #3a1c10;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* panels: notched pixel corners via stacked hard shadows */
+.px-panel {
+  background: #2c1b18;
+  box-shadow:
+    0 -4px 0 0 #120a09, 0 4px 0 0 #120a09, -4px 0 0 0 #120a09, 4px 0 0 0 #120a09,
+    inset 0 4px 0 0 #4a3028, inset 0 -4px 0 0 #1e1210, inset 4px 0 0 0 #3a2420, inset -4px 0 0 0 #1e1210,
+    0 10px 0 0 rgba(7, 5, 12, 0.45);
+}
+
+/* buttons */
+.px-btn {
+  font-family: var(--font-display), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1;
+  color: #fff6dc;
+  background: #5e9c3c;
+  padding: 12px 16px 14px;
+  cursor: pointer;
+  text-shadow: 2px 2px 0 #24461c;
+  box-shadow:
+    0 -3px 0 0 #142a12, 0 3px 0 0 #142a12, -3px 0 0 0 #142a12, 3px 0 0 0 #142a12,
+    inset 0 3px 0 0 #8fcf5f, inset 0 -4px 0 0 #3d6e2a;
+  transition: transform 60ms steps(1);
+}
+.px-btn:hover:not(:disabled) {
+  background: #69ab45;
+}
+.px-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 -3px 0 0 #142a12, 0 3px 0 0 #142a12, -3px 0 0 0 #142a12, 3px 0 0 0 #142a12,
+    inset 0 3px 0 0 #3d6e2a;
+}
+.px-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.px-btn:focus-visible,
+.px-input:focus-visible {
+  outline: 3px solid #f0c95a;
+  outline-offset: 5px;
+}
+.px-btn-lg {
+  font-size: 20px;
+  padding: 18px 36px 21px;
+}
+.px-btn-sm {
+  font-size: 9px;
+  padding: 9px 11px 11px;
+}
+.px-btn-icon {
+  padding: 7px 8px 9px;
+  display: inline-flex;
+  align-items: center;
+}
+.px-btn-dark {
+  background: #4a3028;
+  text-shadow: 2px 2px 0 #1a0f0d;
+  box-shadow:
+    0 -3px 0 0 #120a09, 0 3px 0 0 #120a09, -3px 0 0 0 #120a09, 3px 0 0 0 #120a09,
+    inset 0 3px 0 0 #6e4a3a, inset 0 -4px 0 0 #2c1b18;
+}
+.px-btn-dark:hover:not(:disabled) {
+  background: #573a30;
+}
+
+.px-input {
+  font-family: var(--font-body), ui-monospace, monospace;
+  font-size: 22px;
+  color: #2c1b18;
+  background: #f6e7c8;
+  padding: 7px 10px 8px;
+  border: 0;
+  box-shadow:
+    0 -3px 0 0 #120a09, 0 3px 0 0 #120a09, -3px 0 0 0 #120a09, 3px 0 0 0 #120a09,
+    inset 0 3px 0 0 #d9c9a3;
+  border-radius: 0;
+  -webkit-appearance: none;
+}
+.px-input::placeholder {
+  color: #a8957a;
+}
+
+.pip {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* stepped, pixel-y animations */
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  40% { transform: scale(1.12); opacity: 1; }
+  70% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.anim-pop {
+  animation: pop 360ms steps(6, end) both;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(8px); }
+  15%, 80% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+.anim-toast {
+  animation: toast 2.6s steps(12, end) both;
+}
+@keyframes shimmer {
+  0%, 100% { color: #f0c95a; }
+  50% { color: #fff6c8; }
+}
+.anim-shimmer {
+  animation: shimmer 0.8s steps(2, end) infinite;
+}
+
+/* wrong-guess feedback: red screen edge + input shake */
+.edge-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 6px #e0453a, inset 0 0 0 12px rgba(224, 69, 58, 0.45), inset 0 0 90px rgba(224, 40, 40, 0.5);
+  animation: edgeflash 700ms steps(7, end) forwards;
+}
+@keyframes edgeflash {
+  0%, 30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.anim-shake {
+  animation: shake 320ms steps(5, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-shake { animation: none; }
+  .anim-pop, .anim-toast, .anim-shimmer {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+  }
+  .anim-toast { animation: none; }
 }
