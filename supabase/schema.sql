@@ -53,3 +53,16 @@ create table if not exists duel_plays (
 );
 alter table duels enable row level security;
 alter table duel_plays enable row level security;
+
+-- Correct answers given mid-round, so friends digging at the same time jinx each other live.
+create table if not exists duel_live (
+  duel_id     text not null references duels(id) on delete cascade,
+  player_id   text not null,
+  name        text not null,
+  round       int  not null,
+  canon       text not null,
+  created_at  timestamptz not null default now(),
+  primary key (duel_id, player_id, round, canon)
+);
+create index if not exists duel_live_round on duel_live (duel_id, round);
+alter table duel_live enable row level security;

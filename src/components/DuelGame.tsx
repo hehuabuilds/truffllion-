@@ -20,7 +20,9 @@ interface Find {
   raw: string;
   canon: string;
   tier: Tier;
-  meters: number;
+  meters: number; // after splitting with friends who gave it too
+  full: number;
+  shared: string[]; // friends who already gave this word
 }
 
 async function call<T>(url: string, body?: unknown): Promise<T> {
@@ -86,7 +88,7 @@ export default function DuelGame() {
   const [input, setInput] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState(0);
-  const [pop, setPop] = useState<{ key: number; tier: Tier; canon: string; meters: number } | null>(null);
+  const [pop, setPop] = useState<{ key: number; tier: Tier; canon: string; meters: number; jinx: boolean } | null>(null);
   const [canContinue, setCanContinue] = useState(false);
   const [depth, setDepth] = useState(0);
   const [result, setResult] = useState<DuelResult | null>(null);
@@ -269,7 +271,7 @@ export default function DuelGame() {
     startRound(0);
   };
 
-  const buzz = (msg: string) => {
+  const buzz = useCallback((msg: string) => {
     sound.play("buzz");
     setFlashKey((k) => k + 1);
     setNote(msg);
@@ -279,7 +281,44 @@ export default function DuelGame() {
       void form.offsetWidth;
       form.classList.add("anim-shake");
     }
-  };
+  }, []);
+
+  // live jinxes: a friend digging right now says a word you already have
+  useEffect(() => {
+    if (phase !== "round" || !duelId) return;
+    const r = round;
+    const poll = () => {
+      if (document.hidden) return;
+      call<{ jinxes: { canon: string; by: string[] }[] }>(`/api/duel/${duelId}/live?round=${r}&player=${playerId()}`)
+        .then(({ jinxes }) => {
+          if (roundRef.current !== r || phaseRef.current !== "round") return;
+          let hit: { find: Find; fresh: string[] } | null = null;
+          const next = foundRef.current.map((list, i) =>
+            i !== r
+              ? list
+              : list.map((f) => {
+                  const j = jinxes.find((x) => x.canon === f.canon.toLowerCase());
+                  const fresh = j ? j.by.filter((n) => !f.shared.includes(n)) : [];
+                  if (!fresh.length) return f;
+                  const shared = [...f.shared, ...fresh];
+                  const nf = { ...f, shared, meters: Math.round(f.full / (shared.length + 1)) };
+                  hit = { find: nf, fresh };
+                  return nf;
+                }),
+          );
+          if (!hit) return;
+          const { find, fresh } = hit as { find: Find; fresh: string[] };
+          foundRef.current = next;
+          setFound(next);
+          const who = fresh.length === 1 ? fresh[0] : `${fresh.length} pigs`;
+          buzz(`Jinx! ${who} just said ${find.canon} too. Split ${find.full}/${find.shared.length + 1}.`);
+          setPop({ key: ++popKey.current, tier: find.tier, canon: find.canon, meters: find.meters, jinx: true });
+        })
+        .catch(() => {});
+    };
+    const id = window.setInterval(poll, 1500);
+    return () => window.clearInterval(id);
+  }, [phase, duelId, round, buzz]);
 
   const submit = () => {
     const text = input.trim();
@@ -290,7 +329,14 @@ export default function DuelGame() {
       setNote("Your snout is full! That's the most for one round.");
       return;
     }
-    const job = call<{ ok: boolean; canon: string | null; tier: Tier; meters: number }>("/api/duel/check", { seed, round: r, text })
+    const job = call<{ ok: boolean; canon: string | null; tier: Tier; meters: number; full: number; shared: string[] }>("/api/duel/check", {
+      seed,
+      round: r,
+      text,
+      duel: duelId,
+      player: playerId(),
+      name: name.trim(),
+    })
       .then((j) => {
         if (!j.ok || !j.canon) return buzz(`"${text}" isn't in the cookbook.`);
         const list = foundRef.current[r];
@@ -299,11 +345,16 @@ export default function DuelGame() {
           sound.play("wrong");
           return;
         }
-        const next = foundRef.current.map((x, i) => (i === r ? [...x, { raw: text, canon: j.canon!, tier: j.tier, meters: j.meters }] : x));
+        const shared = j.shared ?? [];
+        const find: Find = { raw: text, canon: j.canon!, tier: j.tier, meters: j.meters, full: j.full ?? j.meters, shared };
+        const next = foundRef.current.map((x, i) => (i === r ? [...x, find] : x));
         foundRef.current = next;
         setFound(next);
-        setNote(null);
-        setPop({ key: ++popKey.current, tier: j.tier, canon: j.canon!, meters: j.meters });
+        if (shared.length) {
+          const who = shared.length === 1 ? shared[0] : `${shared.length} pigs`;
+          buzz(`Jinx! ${who} said ${j.canon} too. Split ${find.full}/${shared.length + 1}.`);
+        } else setNote(null);
+        setPop({ key: ++popKey.current, tier: j.tier, canon: j.canon!, meters: j.meters, jinx: shared.length > 0 });
         const engine = engineRef.current!;
         digChain.current = digChain.current.then(() => engine.dig(j.tier, j.meters));
       })
@@ -353,7 +404,7 @@ export default function DuelGame() {
         <canvas ref={canvasRef} className="pixelated block shrink-0" />
       </div>
       <canvas ref={rulerRef} className="absolute top-0 right-0 z-10 h-full w-[64px] sm:w-[118px] pointer-events-none" aria-hidden="true" />
-      {flashKey > 0 && <div key={flashKey} className="edge-flash z-40" aria-hidden="true" />}
+      {flashKey > 0 && <div key={`f${flashKey}`} className="edge-flash z-40" aria-hidden="true" />}
       {phase === "round" && timeLeft > 0 && timeLeft <= 5 && (
         <div key={`t${Math.ceil(timeLeft)}`} className="edge-flash z-40" aria-hidden="true" />
       )}
@@ -518,8 +569,14 @@ export default function DuelGame() {
             {roundFinds.length > 0 && (
               <ul className="mt-2 flex flex-wrap gap-[6px]" aria-label="Answers found this round">
                 {roundFinds.map((f) => (
-                  <li key={f.canon} className="anim-pop bg-[#1e1311] px-2 py-1 font-body text-[15px]" style={{ color: TIERS[f.tier].color }}>
-                    {f.canon} <span className="font-pixel text-[7px]">+{f.meters}</span>
+                  <li
+                    key={f.canon}
+                    className="anim-pop bg-[#1e1311] px-2 py-1 font-body text-[15px]"
+                    style={{ color: f.shared.length ? "#8a7d72" : TIERS[f.tier].color }}
+                    title={f.shared.length ? `Also said by ${f.shared.join(", ")}` : undefined}
+                  >
+                    <span className={f.shared.length ? "line-through decoration-[#ff4a3a] decoration-2" : ""}>{f.canon}</span>{" "}
+                    <span className="font-pixel text-[7px]">+{f.meters}</span>
                   </li>
                 ))}
               </ul>
@@ -530,7 +587,7 @@ export default function DuelGame() {
 
       {pop && phase === "round" && (
         <div
-          key={pop.key}
+          key={`p${pop.key}`}
           className="absolute inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
           style={mobile ? { bottom: "10dvh" } : { top: "8%" }}
           aria-live="polite"
@@ -538,11 +595,16 @@ export default function DuelGame() {
           <div className="anim-toast flex flex-col items-center text-center">
             <div
               className={`font-pixel px-shadow-lg ${pop.tier >= 4 ? "text-[20px] sm:text-[30px]" : "text-[16px] sm:text-[24px]"} ${pop.tier === 5 ? "anim-shimmer" : ""}`}
-              style={{ color: TIERS[pop.tier].color, textShadow: `0 0 ${4 + pop.tier * 3}px ${TIERS[pop.tier].color}, 3px 3px 0 #1a100e` }}
+              style={(() => {
+                const c = pop.jinx ? "#ff4a3a" : TIERS[pop.tier].color;
+                return { color: c, textShadow: `0 0 ${4 + pop.tier * 3}px ${c}, 3px 3px 0 #1a100e` };
+              })()}
             >
-              {TIERS[pop.tier].label}!
+              {pop.jinx ? "JINX!" : `${TIERS[pop.tier].label}!`}
             </div>
-            <div className="font-body text-[22px] sm:text-[26px] text-[#fff6dc] px-shadow mt-1">{pop.canon}</div>
+            <div className={`font-body text-[22px] sm:text-[26px] text-[#fff6dc] px-shadow mt-1 ${pop.jinx ? "line-through decoration-[#ff4a3a] decoration-2" : ""}`}>
+              {pop.canon}
+            </div>
             <div className="font-pixel text-[12px] sm:text-[15px] px-shadow mt-2" style={{ color: TIERS[pop.tier].color }}>
               +{pop.meters} m
             </div>
@@ -774,7 +836,10 @@ function DuelBoard(props: { result: DuelResult; mobile: boolean; onInvite: () =>
                 const mine = you !== null && a.by.includes(you);
                 return (
                   <li key={a.canon} className="flex items-baseline gap-2 font-body text-[14px]" style={{ opacity: you === null || mine || alone ? 1 : 0.7 }}>
-                    <span className="shrink-0" style={{ color: TIERS[a.tier].color }}>
+                    <span
+                      className={`shrink-0 ${a.by.length > 1 ? "line-through decoration-[#ff4a3a] decoration-2" : ""}`}
+                      style={{ color: a.by.length > 1 ? "#8a7d72" : TIERS[a.tier].color }}
+                    >
                       {a.canon}
                     </span>
                     <span className="flex-1 truncate text-[13px] text-[#8a7d72]">{a.by.map(label).join(", ")}</span>

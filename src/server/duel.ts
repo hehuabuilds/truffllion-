@@ -6,7 +6,7 @@ import {
 } from "@/game/duel";
 import { mulberry32, shuffle } from "@/game/rng";
 import type { Judgement } from "@/game/tiers";
-import { duelStore, type DuelPlay } from "./duelStore";
+import { duelStore, type DuelPlay, type LiveFind } from "./duelStore";
 import { judge } from "./judge";
 
 /** Short, unambiguous duel codes for links: /duel/k7m2qx9p */
@@ -107,6 +107,60 @@ function scoreAll(id: string, seed: number, roundCount: number, plays: DuelPlay[
   scored.set(id, { n: plays.length, result });
   if (scored.size > 2000) scored.clear();
   return result;
+}
+
+/**
+ * Names of the other players who gave `canon` in `round`: those who finished the duel,
+ * and those digging right now. Lets a player hear the jinx the moment it happens.
+ */
+export async function sharedWith(id: string, round: number, canon: string, playerId: string | null): Promise<string[]> {
+  const store = duelStore();
+  const row = await store.get(id);
+  if (!row || round < 0 || round >= row.rounds) return [];
+  const k = canon.toLowerCase();
+  const names = new Map<string, string>(); // playerId -> name
+  const plays = (await store.plays(id)).filter((p) => p.playerId !== playerId);
+  if (plays.length) {
+    const res = await scoreAll(`${id}~${playerId ?? ""}`, row.seed, row.rounds, plays);
+    const hit = res.rounds[round].answers.find((a) => a.canon.toLowerCase() === k);
+    for (const i of hit?.by ?? []) names.set(plays[i].playerId, plays[i].name);
+  }
+  for (const f of await liveFinds(id, round)) if (f.playerId !== playerId && f.canon === k) names.set(f.playerId, f.name);
+  return [...names.values()];
+}
+
+async function liveFinds(id: string, round: number): Promise<LiveFind[]> {
+  try {
+    return await duelStore().live(id, round);
+  } catch (err) {
+    console.error("[truffillion] live finds unavailable:", err); // e.g. duel_live table not created yet
+    return [];
+  }
+}
+
+/** Remembers a find made mid-round so others digging at the same time can jinx it. */
+export async function recordLive(id: string, f: LiveFind): Promise<void> {
+  try {
+    await duelStore().addLive(id, f);
+  } catch (err) {
+    console.error("[truffillion] couldn't record live find:", err);
+  }
+}
+
+/**
+ * Jinxes on your own finds this round: for each word you gave that another player
+ * also gave, who they are. Only words you found yourself are ever revealed.
+ */
+export async function jinxes(id: string, round: number, playerId: string): Promise<{ canon: string; by: string[] }[]> {
+  const live = await liveFinds(id, round);
+  const mine = new Set(live.filter((f) => f.playerId === playerId).map((f) => f.canon));
+  const by = new Map<string, Map<string, string>>();
+  for (const f of live) {
+    if (f.playerId === playerId || !mine.has(f.canon)) continue;
+    if (!by.has(f.canon)) by.set(f.canon, new Map());
+    by.get(f.canon)!.set(f.playerId, f.name);
+  }
+  return [...by].map(([canon, m]) => ({ canon, by: [...m.values()] }));
 }
 
 export async function duelInfo(id: string, playerId: string | null): Promise<DuelInfo | null> {

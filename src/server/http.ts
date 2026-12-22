@@ -17,8 +17,8 @@ export function bad(msg: string, status = 400) {
 
 /** Tiny per-IP token bucket to keep the (optional) AI fallback affordable. */
 const buckets = new Map<string, { n: number; t: number }>();
-export function rateLimited(req: Request, perMinute = 40): boolean {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+export function rateLimited(req: Request, perMinute = 40, bucket = ""): boolean {
+  const ip = (req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local") + (bucket ? `~${bucket}` : "");
   const now = Date.now();
   const b = buckets.get(ip) ?? { n: perMinute, t: now };
   b.n = Math.min(perMinute, b.n + ((now - b.t) / 60000) * perMinute);
