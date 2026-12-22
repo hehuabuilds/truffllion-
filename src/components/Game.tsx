@@ -576,7 +576,7 @@ function QuestionPanel({ inputRef, ...props }: {
         <label htmlFor="answer" className="block font-body text-[22px] sm:text-[26px] leading-tight text-[#fff6dc] mb-3">
           {props.prompt}
         </label>
-        <div className="flex gap-2">
+        <div className="flex gap-4 pl-[8px]">
           <input
             id="answer"
             ref={inputRef}

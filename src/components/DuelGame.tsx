@@ -58,6 +58,8 @@ export default function DuelGame() {
   const engineRef = useRef<Engine | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const pending = useRef<Promise<void>[]>([]);
+  const digChain = useRef<Promise<void>>(Promise.resolve()); // each find digs in turn
+  const popKey = useRef(0);
   const continueRef = useRef<(() => void) | null>(null);
   const foundRef = useRef<Find[][]>([]);
   const roundRef = useRef(0);
@@ -84,6 +86,7 @@ export default function DuelGame() {
   const [input, setInput] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState(0);
+  const [pop, setPop] = useState<{ key: number; tier: Tier; canon: string; meters: number } | null>(null);
   const [canContinue, setCanContinue] = useState(false);
   const [depth, setDepth] = useState(0);
   const [result, setResult] = useState<DuelResult | null>(null);
@@ -202,13 +205,10 @@ export default function DuelGame() {
     setPhase("between");
     await Promise.all(pending.current);
     pending.current = [];
+    await digChain.current; // let the last dig land
     const r = roundRef.current;
     const finds = foundRef.current[r] ?? [];
-    const meters = finds.reduce((s, f) => s + f.meters, 0);
-    const best = finds.reduce<number>((t, f) => Math.max(t, f.tier), 0) as Tier;
-    const engine = engineRef.current!;
-    if (meters > 0) await engine.dig(best, meters);
-    else await engine.miss("timeout");
+    if (finds.length === 0) await engineRef.current!.miss("timeout");
     setCanContinue(true);
     await new Promise<void>((res) => (continueRef.current = res));
     continueRef.current = null;
@@ -303,7 +303,9 @@ export default function DuelGame() {
         foundRef.current = next;
         setFound(next);
         setNote(null);
-        sound.play("chime", j.tier);
+        setPop({ key: ++popKey.current, tier: j.tier, canon: j.canon!, meters: j.meters });
+        const engine = engineRef.current!;
+        digChain.current = digChain.current.then(() => engine.dig(j.tier, j.meters));
       })
       .catch(() => setNote("Lost the scent. Try that one again."));
     pending.current.push(job);
@@ -488,7 +490,7 @@ export default function DuelGame() {
             <label htmlFor="duel-answer" className="block font-body text-[22px] sm:text-[26px] leading-tight text-[#fff6dc] mb-3">
               {prompts[round]}
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-4 pl-[8px]">
               <input
                 id="duel-answer"
                 ref={inputRef}
@@ -523,6 +525,28 @@ export default function DuelGame() {
               </ul>
             )}
           </form>
+        </div>
+      )}
+
+      {pop && phase === "round" && (
+        <div
+          key={pop.key}
+          className="absolute inset-x-0 z-30 flex justify-center px-4 pointer-events-none"
+          style={mobile ? { bottom: "10dvh" } : { top: "8%" }}
+          aria-live="polite"
+        >
+          <div className="anim-toast flex flex-col items-center text-center">
+            <div
+              className={`font-pixel px-shadow-lg ${pop.tier >= 4 ? "text-[20px] sm:text-[30px]" : "text-[16px] sm:text-[24px]"} ${pop.tier === 5 ? "anim-shimmer" : ""}`}
+              style={{ color: TIERS[pop.tier].color, textShadow: `0 0 ${4 + pop.tier * 3}px ${TIERS[pop.tier].color}, 3px 3px 0 #1a100e` }}
+            >
+              {TIERS[pop.tier].label}!
+            </div>
+            <div className="font-body text-[22px] sm:text-[26px] text-[#fff6dc] px-shadow mt-1">{pop.canon}</div>
+            <div className="font-pixel text-[12px] sm:text-[15px] px-shadow mt-2" style={{ color: TIERS[pop.tier].color }}>
+              +{pop.meters} m
+            </div>
+          </div>
         </div>
       )}
 

@@ -98,7 +98,7 @@ canvas.pixelated {
 .px-btn:focus-visible,
 .px-input:focus-visible {
   outline: 3px solid #f0c95a;
-  outline-offset: 5px;
+  outline-offset: 3px;
 }
 .px-btn-lg {
   font-size: 20px;
