@@ -25,6 +25,7 @@ No account, database or API key is needed to play. Progress, streaks and stats l
 | Renderer: canvas, nearest-neighbour, procedural 64px chunks, parallax | `src/game/render/*` |
 | Pig sprite: composed from parts, auto-outlined, cached per pose | `src/game/render/pig.ts` |
 | Sound: synthesised WebAudio, nothing plays before the first interaction | `src/game/audio.ts` |
+| Friend duels: one link per duel (`/duel/<code>`), up to 20 players, 5 shared prompts, many answers each; an answer found by k players gives each 1/k of its metres | `src/server/duel.ts`, `src/server/duelStore.ts`, `/api/duel/*`, `/duel` |
 | UI | `src/components/*` |
 
 The answer bank never ships to the browser. Every guess is judged by the server.
@@ -41,6 +42,8 @@ Only add answers you are sure are real. Anything unlisted falls through to the A
 Copy `.env.example` to `.env.local`.
 
 **Supabase** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`). Run `supabase/schema.sql` first. This enables:
+- friend duels in production. Without Supabase, duels only work in local development, where they are
+  kept in memory and vanish when the server restarts;
 - persistent plays and daily leaderboards (one per player per day, scored server-side);
 - observed rarity. Once a question has 200 or more plays, its rarity blends the real answer frequency
   with the curated prior (60 pseudo-plays of smoothing). The reveal then says "FOUND BY … DIGGERS"

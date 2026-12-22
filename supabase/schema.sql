@@ -33,3 +33,23 @@ $$;
 alter table plays enable row level security;
 alter table answer_counts enable row level security;
 -- No public policies: only the server (service role) reads/writes.
+
+-- Friend duels: one row per duel (the link), one row per player who finished it.
+create table if not exists duels (
+  id          text primary key,
+  seed        bigint not null,
+  rounds      int not null default 5,
+  seconds     int not null default 30,
+  created_at  timestamptz not null default now()
+);
+create table if not exists duel_plays (
+  duel_id     text not null references duels(id) on delete cascade,
+  player_id   text not null,
+  name        text not null,
+  avatar      int  not null default 0,
+  answers     jsonb not null,
+  created_at  timestamptz not null default now(),
+  primary key (duel_id, player_id)
+);
+alter table duels enable row level security;
+alter table duel_plays enable row level security;

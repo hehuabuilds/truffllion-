@@ -11,7 +11,7 @@ export function supabaseConfigured(): boolean {
   return Boolean(URL_ && KEY);
 }
 
-async function sb(path: string, init: RequestInit = {}): Promise<Response> {
+export async function sb(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`${URL_}/rest/v1/${path}`, {
     ...init,
     headers: {

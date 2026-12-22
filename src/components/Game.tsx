@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "@/game/audio";
 import { dayNumber, formatCountdown, msUntilNextDay } from "@/game/calendar";
@@ -403,6 +404,9 @@ export default function Game() {
       )}
 
       {flashKey > 0 && <div key={flashKey} className="edge-flash z-40" aria-hidden="true" />}
+      {phase === "question" && timeLeft > 0 && timeLeft <= 5 && (
+        <div key={`t${Math.ceil(timeLeft)}`} className="edge-flash z-40" aria-hidden="true" />
+      )}
       <div className="sr-only" aria-live="assertive">{wrongMsg ?? ""}</div>
 
       {/* ---------------------------- Reveal ------------------------- */}
@@ -511,6 +515,9 @@ function Home(props: {
         <button className="px-btn px-btn-dark px-btn-sm" onClick={props.onStats}>
           STATS
         </button>
+        <Link className="px-btn px-btn-dark px-btn-sm" href="/duel">
+          DUEL
+        </Link>
         <button className="px-btn px-btn-dark px-btn-icon" onClick={props.onSound} aria-label={props.sound ? "Mute sound" : "Unmute sound"}>
           <PixelIcon {...(props.sound ? SPEAKER_ON : SPEAKER_OFF)} size={2} />
         </button>
@@ -551,9 +558,6 @@ function QuestionPanel({ inputRef, ...props }: {
   const segs = 25;
   const lit = Math.ceil(frac * segs);
   const barColor = frac > 0.5 ? "#5fdc5a" : frac > 0.2 ? "#ffd23a" : "#ff4a3a";
-  // the leading segment always pulses; the whole bar blinks once it turns yellow, faster in the red
-  const blinkAll = frac <= 0.5 && props.timeLeft > 0;
-  const period = props.timeLeft <= 3 ? 0.16 : frac <= 0.2 ? 0.28 : 0.6;
   return (
     <div
       className={`absolute inset-x-0 z-20 flex justify-center px-3 transition-opacity duration-200 ${props.hidden ? "opacity-0 pointer-events-none" : "opacity-100"} ${props.mobile ? "top-[68px]" : "bottom-6"}`}
@@ -596,8 +600,8 @@ function QuestionPanel({ inputRef, ...props }: {
           {Array.from({ length: segs }, (_, i) => (
             <span
               key={i}
-              className={`h-[6px] flex-1 ${i < lit && (blinkAll || i === lit - 1) ? "anim-blink" : ""}`}
-              style={{ background: i < lit ? barColor : "#3a2622", animationDuration: `${blinkAll ? period : 0.6}s` }}
+              className="h-[6px] flex-1"
+              style={{ background: i < lit ? barColor : "#3a2622" }}
             />
           ))}
         </div>

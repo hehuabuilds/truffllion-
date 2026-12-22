@@ -1,0 +1,772 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { sound } from "@/game/audio";
+import {
+  DUEL_DEFAULT_ROUNDS, DUEL_DEFAULT_SECONDS, DUEL_MAX_ANSWERS, DUEL_MAX_PLAYERS, DUEL_ROUND_OPTIONS, DUEL_SECONDS_OPTIONS,
+  pickAvatar, type DuelInfo, type DuelResult,
+} from "@/game/duel";
+import { Engine, type Sfx } from "@/game/render/engine";
+import { loadPrefs, playerId, savePrefs } from "@/game/storage";
+import { TIERS, type Tier } from "@/game/tiers";
+import { LINK_ICON, PigAvatar } from "./avatars";
+import { Modal, PixelIcon, SPEAKER_OFF, SPEAKER_ON, TRUFFLE } from "./pixel";
+import { DepthRuler } from "./ruler";
+
+type Phase = "loading" | "intro" | "round" | "between" | "sealing" | "board" | "error";
+
+interface Find {
+  raw: string;
+  canon: string;
+  tier: Tier;
+  meters: number;
+}
+
+async function call<T>(url: string, body?: unknown): Promise<T> {
+  const r = await fetch(
+    url,
+    body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  return data as T;
+}
+
+/** /duel/<id> → id; /duel → null (start a new one). */
+function duelIdFromPath(): string | null {
+  const m = window.location.pathname.match(/^\/duel\/([^/]+)/);
+  return m ? m[1] : null;
+}
+
+function linkFor(id: string) {
+  return `${window.location.origin}/duel/${id}`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export default function DuelGame() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rulerRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<Engine | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pending = useRef<Promise<void>[]>([]);
+  const continueRef = useRef<(() => void) | null>(null);
+  const foundRef = useRef<Find[][]>([]);
+  const roundRef = useRef(0);
+  const phaseRef = useRef<Phase>("loading");
+
+  const [phase, setPhaseState] = useState<Phase>("loading");
+  const [error, setError] = useState("");
+  const [mobile, setMobile] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const [name, setName] = useState("");
+  const [seed, setSeed] = useState(0);
+  const [prompts, setPrompts] = useState<string[]>([]);
+  const [duelId, setDuelId] = useState<string | null>(null);
+  const [joined, setJoined] = useState<DuelInfo["players"]>([]); // players already finished, when joining
+  const [me, setMe] = useState(""); // this browser's player id
+  const [round, setRound] = useState(0);
+  const [found, setFound] = useState<Find[][]>([]);
+  const [rounds, setRounds] = useState<number>(DUEL_DEFAULT_ROUNDS);
+  const [seconds, setSeconds] = useState<number>(DUEL_DEFAULT_SECONDS);
+  const [timeLeft, setTimeLeft] = useState<number>(DUEL_DEFAULT_SECONDS);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareClosed = useRef<(() => void) | null>(null);
+  const [roundStart, setRoundStart] = useState(0);
+  const [input, setInput] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [flashKey, setFlashKey] = useState(0);
+  const [canContinue, setCanContinue] = useState(false);
+  const [depth, setDepth] = useState(0);
+  const [result, setResult] = useState<DuelResult | null>(null);
+
+  const setPhase = useCallback((p: Phase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
+
+  /* ------------------------------ setup ------------------------------ */
+
+  useEffect(() => {
+    const engine = new Engine(canvasRef.current!);
+    engineRef.current = engine;
+    const ruler = new DepthRuler(rulerRef.current!);
+    engine.onView = (cam, k, pigY, mode) => ruler.draw(cam, k, pigY, mode);
+    engine.onSfx = (s: Sfx, tier?: number) => sound.play(s, tier);
+    engine.onLayer = (L) => sound.setAmbience(L);
+    engine.onDepth = (m) => setDepth(Math.round(m)); // HUD follows the dig, not ahead of it
+    const mqMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mqMobile = window.matchMedia("(max-width: 700px)");
+    const apply = () => {
+      engine.reduced = mqMotion.matches;
+      setMobile(mqMobile.matches);
+      engine.pigFrac = mqMobile.matches ? 0.68 : 0.47;
+      engine.endFrac = mqMobile.matches ? 0.2 : 0.45;
+      engine.homeFrac = mqMobile.matches ? 0.54 : 0.58;
+      engine.resize();
+    };
+    apply();
+    mqMotion.addEventListener("change", apply);
+    mqMobile.addEventListener("change", apply);
+    const ro = new ResizeObserver(() => engine.resize());
+    ro.observe(canvasRef.current!.parentElement!);
+    return () => {
+      ro.disconnect();
+      mqMotion.removeEventListener("change", apply);
+      mqMobile.removeEventListener("change", apply);
+      engine.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    const prefs = loadPrefs();
+    sound.enabled = prefs.sound;
+    const id = duelIdFromPath();
+    const done = () => {
+      setSoundOn(prefs.sound);
+      setName(prefs.nickname);
+      setMe(playerId());
+    };
+    if (!id) {
+      // nothing to fetch for a new duel; still settle state after mount
+      void Promise.resolve().then(() => {
+        done();
+        setPhase("intro");
+      });
+      return;
+    }
+    call<DuelInfo>(`/api/duel/${id}?player=${playerId()}`)
+      .then((d) => {
+        done();
+        setDuelId(d.id);
+        setSeed(d.seed);
+        setRounds(d.rounds);
+        setSeconds(d.seconds);
+        setPrompts(d.prompts);
+        setJoined(d.players);
+        if (d.result) {
+          setResult(d.result);
+          setPhase("board");
+        } else if (d.full) {
+          setError(`This duel already has ${DUEL_MAX_PLAYERS} pigs. Start your own!`);
+          setPhase("error");
+        } else setPhase("intro");
+      })
+      .catch((e: Error) => {
+        setError(e.message);
+        setPhase("error");
+      });
+  }, [setPhase]);
+
+  /* ------------------------------ flow ------------------------------- */
+
+  const startRound = useCallback(
+    (r: number) => {
+      roundRef.current = r;
+      setRound(r);
+      setInput("");
+      setNote(null);
+      setTimeLeft(seconds);
+      setRoundStart(Date.now());
+      setPhase("round");
+      window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
+    },
+    [seconds, setPhase],
+  );
+
+  const finish = useCallback(async () => {
+    setPhase("sealing");
+    const answers = foundRef.current.map((r) => r.map((f) => f.raw));
+    try {
+      const d = await call<DuelInfo>(`/api/duel/${duelId}`, { playerId: playerId(), name: name.trim(), answers });
+      setResult(d.result);
+      setJoined(d.players);
+      engineRef.current?.setMode("end");
+      setPhase("board");
+    } catch (e) {
+      setError((e as Error).message);
+      setPhase("error");
+    }
+  }, [duelId, name, setPhase]);
+
+  const endRound = useCallback(async () => {
+    if (phaseRef.current !== "round") return;
+    setPhase("between");
+    await Promise.all(pending.current);
+    pending.current = [];
+    const r = roundRef.current;
+    const finds = foundRef.current[r] ?? [];
+    const meters = finds.reduce((s, f) => s + f.meters, 0);
+    const best = finds.reduce<number>((t, f) => Math.max(t, f.tier), 0) as Tier;
+    const engine = engineRef.current!;
+    if (meters > 0) await engine.dig(best, meters);
+    else await engine.miss("timeout");
+    setCanContinue(true);
+    await new Promise<void>((res) => (continueRef.current = res));
+    continueRef.current = null;
+    setCanContinue(false);
+    sound.play("click");
+    if (r + 1 < rounds) startRound(r + 1);
+    else void finish();
+  }, [finish, rounds, setPhase, startRound]);
+
+  // round timer
+  useEffect(() => {
+    if (phase !== "round") return;
+    let lastWhole = seconds;
+    const tick = () => {
+      const left = Math.max(0, seconds - (Date.now() - roundStart) / 1000);
+      setTimeLeft(left);
+      const whole = Math.ceil(left);
+      if (whole !== lastWhole && whole <= 5 && whole > 0) sound.play("tick");
+      lastWhole = whole;
+      if (left <= 0) void endRound();
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [phase, roundStart, seconds, endRound]);
+
+  const begin = async () => {
+    sound.unlock();
+    sound.setEnabled(soundOn);
+    sound.play("click");
+    const prefs = loadPrefs();
+    if (name.trim() !== prefs.nickname) savePrefs({ ...prefs, nickname: name.trim().slice(0, 16) });
+    let total = rounds;
+    if (!duelId) {
+      // a brand-new duel gets its own link the moment it's created; offer it before digging
+      try {
+        const d = await call<DuelInfo>("/api/duel/new", { rounds, seconds });
+        setDuelId(d.id);
+        setSeed(d.seed);
+        setRounds(d.rounds);
+        setSeconds(d.seconds);
+        setPrompts(d.prompts);
+        total = d.rounds;
+        window.history.replaceState(null, "", `/duel/${d.id}`);
+      } catch (e) {
+        setError((e as Error).message);
+        setPhase("error");
+        return;
+      }
+      setPhase("between");
+      setShareOpen(true);
+      await new Promise<void>((res) => (shareClosed.current = res));
+    }
+    foundRef.current = Array.from({ length: total }, () => []);
+    setFound(foundRef.current);
+    setPhase("between");
+    await engineRef.current!.begin();
+    startRound(0);
+  };
+
+  const buzz = (msg: string) => {
+    sound.play("buzz");
+    setFlashKey((k) => k + 1);
+    setNote(msg);
+    const form = inputRef.current?.closest("form");
+    if (form) {
+      form.classList.remove("anim-shake");
+      void form.offsetWidth;
+      form.classList.add("anim-shake");
+    }
+  };
+
+  const submit = () => {
+    const text = input.trim();
+    if (!text || phaseRef.current !== "round") return;
+    setInput("");
+    const r = roundRef.current;
+    if ((foundRef.current[r]?.length ?? 0) >= DUEL_MAX_ANSWERS) {
+      setNote("Your snout is full! That's the most for one round.");
+      return;
+    }
+    const job = call<{ ok: boolean; canon: string | null; tier: Tier; meters: number }>("/api/duel/check", { seed, round: r, text })
+      .then((j) => {
+        if (!j.ok || !j.canon) return buzz(`"${text}" isn't in the cookbook.`);
+        const list = foundRef.current[r];
+        if (list.some((f) => f.canon.toLowerCase() === j.canon!.toLowerCase())) {
+          setNote(`Already sniffed out ${j.canon}.`);
+          sound.play("wrong");
+          return;
+        }
+        const next = foundRef.current.map((x, i) => (i === r ? [...x, { raw: text, canon: j.canon!, tier: j.tier, meters: j.meters }] : x));
+        foundRef.current = next;
+        setFound(next);
+        setNote(null);
+        sound.play("chime", j.tier);
+      })
+      .catch(() => setNote("Lost the scent. Try that one again."));
+    pending.current.push(job);
+  };
+
+  const toggleSound = () => {
+    sound.unlock();
+    const on = !soundOn;
+    setSoundOn(on);
+    sound.setEnabled(on);
+    savePrefs({ ...loadPrefs(), sound: on });
+    if (on) window.setTimeout(() => sound.play("click"), 30);
+  };
+
+  const closeShare = () => {
+    setShareOpen(false);
+    shareClosed.current?.();
+    shareClosed.current = null;
+  };
+
+  // while on the board, pick up friends who finish after you
+  useEffect(() => {
+    if (phase !== "board" || !duelId) return;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      call<DuelInfo>(`/api/duel/${duelId}?player=${playerId()}`)
+        .then((d) => {
+          if (d.result) setResult(d.result);
+          setJoined(d.players);
+        })
+        .catch(() => {});
+    }, 12000);
+    return () => window.clearInterval(id);
+  }, [phase, duelId]);
+
+  /* ------------------------------ view ------------------------------- */
+
+  const roundFinds = found[round] ?? [];
+  const roundMeters = roundFinds.reduce((s, f) => s + f.meters, 0);
+  const playing = phase === "round" || phase === "between";
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-[#0e0b14] select-none">
+      <div className="absolute inset-0 flex items-start justify-center overflow-hidden" aria-hidden="true">
+        <canvas ref={canvasRef} className="pixelated block shrink-0" />
+      </div>
+      <canvas ref={rulerRef} className="absolute top-0 right-0 z-10 h-full w-[64px] sm:w-[118px] pointer-events-none" aria-hidden="true" />
+      {flashKey > 0 && <div key={flashKey} className="edge-flash z-40" aria-hidden="true" />}
+      {phase === "round" && timeLeft > 0 && timeLeft <= 5 && (
+        <div key={`t${Math.ceil(timeLeft)}`} className="edge-flash z-40" aria-hidden="true" />
+      )}
+      <div className="sr-only" aria-live="assertive">{note ?? ""}</div>
+
+      {/* HUD */}
+      <header className="absolute top-0 inset-x-0 z-20 flex items-start justify-between p-3 sm:p-4 pointer-events-none">
+        <Link href="/" className="pointer-events-auto flex items-center gap-2">
+          <PixelIcon {...TRUFFLE} size={mobile ? 2 : 3} />
+          <div>
+            <div className="font-pixel text-[11px] sm:text-[13px] text-[#f6e7c8] px-shadow tracking-wide">TRUFFILLION</div>
+            <div className="font-pixel text-[8px] sm:text-[9px] text-[#d9c9a3] px-shadow mt-1">FRIEND DUEL</div>
+          </div>
+        </Link>
+        <div className="flex items-start gap-3">
+          {playing && (
+            <div className="text-right">
+              <div className="font-pixel text-[15px] sm:text-[20px] text-[#f6e7c8] px-shadow tabular-nums">
+                {depth.toLocaleString("en-US")}
+                <span className="text-[10px] sm:text-[12px] ml-1">m</span>
+              </div>
+              <div className="font-pixel text-[7px] sm:text-[8px] text-[#d9c9a3] px-shadow mt-1">
+                ROUND {round + 1}/{rounds}
+              </div>
+            </div>
+          )}
+          <button
+            onClick={toggleSound}
+            className="pointer-events-auto px-btn px-btn-dark px-btn-icon"
+            aria-label={soundOn ? "Mute sound" : "Unmute sound"}
+            aria-pressed={!soundOn}
+          >
+            <PixelIcon {...(soundOn ? SPEAKER_ON : SPEAKER_OFF)} size={2} />
+          </button>
+        </div>
+      </header>
+
+      {phase === "loading" && (
+        <div className="absolute inset-0 z-20 grid place-items-center font-pixel text-[10px] text-[#f6e7c8] px-shadow">SNIFFING…</div>
+      )}
+
+      {phase === "error" && (
+        <Centered>
+          <p className="font-body text-[18px] text-[#f6e7c8]">{error || "Something went wrong."}</p>
+          <div className="mt-4 flex justify-center gap-2">
+            <Link className="px-btn" href="/duel">
+              NEW DUEL
+            </Link>
+            <Link className="px-btn px-btn-dark" href="/">
+              MENU
+            </Link>
+          </div>
+        </Centered>
+      )}
+
+      {phase === "intro" && (
+        <Centered>
+          <div className="font-pixel text-[13px] sm:text-[16px] text-[#f0c95a]">
+            {joined.length === 1
+              ? `${joined[0].name.toUpperCase()} CHALLENGES YOU`
+              : joined.length > 1
+                ? `${joined.length} PIGS HAVE DUG HERE`
+                : duelId
+                  ? "JOIN THE DUEL"
+                  : "DUEL YOUR FRIENDS"}
+          </div>
+          {(
+            <Truffles
+              pigs={[
+                ...joined.map((p, i) => ({ key: i, name: p.name, avatar: p.avatar })),
+                { key: -1, name: name.trim() || "You", avatar: pickAvatar(me, joined.map((p) => p.avatar)) },
+              ]}
+              you={-1}
+            />
+          )}
+          <ul className="mt-4 flex flex-col gap-2 text-left font-body text-[17px] sm:text-[19px] text-[#f6e7c8]">
+            <li>
+              ▸ {rounds} prompts, {seconds} seconds each.
+            </li>
+            <li>▸ Name as many answers as you can. Rarer ones dig deeper.</li>
+            <li>▸ An answer found by several pigs is split between them.</li>
+            <li>
+              {joined.length
+                ? "▸ Their answers stay hidden until you finish."
+                : `▸ Then share the link. Up to ${DUEL_MAX_PLAYERS} friends can play the same prompts.`}
+            </li>
+          </ul>
+          {!duelId && (
+            <div className="mt-5 flex flex-col gap-3 text-left">
+              <Choice label="ROUNDS" options={DUEL_ROUND_OPTIONS} value={rounds} onChange={setRounds} format={(n) => String(n)} />
+              <Choice label="ROUND TIME" options={DUEL_SECONDS_OPTIONS} value={seconds} onChange={setSeconds} format={(n) => `${n}s`} />
+            </div>
+          )}
+          <form
+            className="mt-5 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void begin();
+            }}
+          >
+            <input
+              className="px-input flex-1 min-w-0"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={16}
+              placeholder="Your pig's name"
+              aria-label="Your name"
+              autoComplete="off"
+            />
+            <button type="submit" className="px-btn" autoFocus>
+              {duelId ? "ACCEPT" : "CREATE"}
+            </button>
+          </form>
+        </Centered>
+      )}
+
+      {playing && prompts.length > 0 && (
+        <div className={`absolute inset-x-0 z-20 flex justify-center px-3 ${mobile ? "top-[68px]" : "bottom-6"}`}>
+          <form
+            className={`px-panel w-full max-w-[560px] p-4 sm:p-5 transition-opacity duration-200 ${phase === "round" ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-pixel text-[9px] text-[#d9c9a3]">
+                ROUND {round + 1}/{rounds}
+              </span>
+              <span className="font-pixel text-[9px] text-[#d9c9a3]">
+                {roundFinds.length} FOUND · +{roundMeters}m
+              </span>
+            </div>
+            <label htmlFor="duel-answer" className="block font-body text-[22px] sm:text-[26px] leading-tight text-[#fff6dc] mb-3">
+              {prompts[round]}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="duel-answer"
+                ref={inputRef}
+                className="px-input flex-1 min-w-0"
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  sound.play("type");
+                }}
+                disabled={phase !== "round"}
+                maxLength={60}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="go"
+                placeholder="Keep them coming…"
+              />
+              <button type="submit" className="px-btn" disabled={phase !== "round" || !input.trim()}>
+                DIG
+              </button>
+            </div>
+            <TimerBar timeLeft={timeLeft} total={seconds} />
+            <div className="mt-2 min-h-[14px] font-pixel text-[8px] leading-[14px] text-[#f0a080] truncate">{note ?? ""}</div>
+            {roundFinds.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-[6px]" aria-label="Answers found this round">
+                {roundFinds.map((f) => (
+                  <li key={f.canon} className="anim-pop bg-[#1e1311] px-2 py-1 font-body text-[15px]" style={{ color: TIERS[f.tier].color }}>
+                    {f.canon} <span className="font-pixel text-[7px]">+{f.meters}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </form>
+        </div>
+      )}
+
+      {phase === "between" && canContinue && (
+        <div className="absolute inset-x-0 z-30 flex flex-col items-center gap-3 px-4" style={{ bottom: mobile ? "5dvh" : "7dvh" }}>
+          <div className="anim-pop font-pixel text-[12px] sm:text-[15px] text-[#fff6dc] px-shadow-lg">
+            {roundMeters > 0 ? `ROUND ${round + 1}: +${roundMeters}m` : `ROUND ${round + 1}: NOTHING FOUND`}
+          </div>
+          <button autoFocus className="anim-pop px-btn px-btn-lg" onClick={() => continueRef.current?.()}>
+            {round + 1 < rounds ? "NEXT ROUND" : "FINISH"} <span aria-hidden="true">▼</span>
+          </button>
+        </div>
+      )}
+
+      {phase === "sealing" && (
+        <div className="absolute inset-0 z-20 grid place-items-center font-pixel text-[10px] text-[#f6e7c8] px-shadow">TALLYING TRUFFLES…</div>
+      )}
+
+      {phase === "board" && result && (
+        <DuelBoard result={result} mobile={mobile} onInvite={() => setShareOpen(true)} />
+      )}
+
+      {shareOpen && duelId && (
+        <ShareModal
+          link={linkFor(duelId)}
+          mobile={mobile}
+          action={phase === "board" ? "DONE" : "START DIGGING"}
+          onClose={closeShare}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ============================== pieces =============================== */
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+      <div className="px-panel anim-pop w-full max-w-[480px] p-5 text-center">{children}</div>
+    </div>
+  );
+}
+
+function SidePanel({ children }: { children: React.ReactNode; mobile: boolean }) {
+  return (
+    <div className="absolute z-20 inset-x-3 bottom-3 flex justify-center lg:inset-x-auto lg:right-[5vw] lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2">
+      <section className="px-panel anim-pop w-full max-w-[500px] lg:w-[460px] max-h-[70dvh] lg:max-h-[86dvh] overflow-y-auto p-4 sm:p-5">
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function TimerBar({ timeLeft, total }: { timeLeft: number; total: number }) {
+  const frac = timeLeft / total;
+  const segs = 25;
+  const lit = Math.ceil(frac * segs);
+  const color = frac > 0.5 ? "#5fdc5a" : frac > 0.2 ? "#ffd23a" : "#ff4a3a";
+  return (
+    <div className="mt-3 flex gap-[2px]" role="timer" aria-label={`${Math.ceil(timeLeft)} seconds left`}>
+      {Array.from({ length: segs }, (_, i) => (
+        <span
+          key={i}
+          className="h-[6px] flex-1"
+          style={{ background: i < lit ? color : "#3a2622" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Segmented picker for a duel setting. */
+function Choice<T extends number>(props: {
+  label: string;
+  options: readonly T[];
+  value: number;
+  onChange: (v: T) => void;
+  format: (v: T) => string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="font-pixel text-[8px] sm:text-[9px] text-[#d9c9a3]">{props.label}</span>
+      <div className="flex gap-[6px]" role="group" aria-label={props.label}>
+        {props.options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            aria-pressed={props.value === o}
+            className={`px-btn px-btn-sm min-w-[46px] ${props.value === o ? "" : "px-btn-dark"}`}
+            onClick={() => {
+              sound.play("click");
+              props.onChange(o);
+            }}
+          >
+            {props.format(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The players, as pig avatars side by side. */
+function Truffles(props: { pigs: { key: number; name: string; avatar: number; depth?: number; rank?: number }[]; you: number | null }) {
+  return (
+    <section className="mt-4 text-left" aria-label="Truffles">
+      <h3 className="font-pixel text-[8px] sm:text-[9px] text-[#d9c9a3] mb-2">TRUFFLES</h3>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2">
+        {props.pigs.map((p) => {
+          const me = p.key === props.you;
+          return (
+            <li
+              key={p.key}
+              className="relative flex flex-col items-center bg-[#1e1311] px-1 pt-3 pb-2"
+              style={{ outline: me ? "3px solid #f0c95a" : "none", outlineOffset: -3 }}
+            >
+              {p.rank !== undefined && <span className="absolute left-[6px] top-[5px] font-pixel text-[7px] text-[#b8a48a]">#{p.rank}</span>}
+              {me && <span className="absolute right-[6px] top-[5px] font-pixel text-[7px] text-[#f0c95a]">YOU</span>}
+              <PigAvatar index={p.avatar} size={4} />
+              <span className="mt-2 max-w-full truncate font-body text-[16px] text-[#fff6dc]">{p.name}</span>
+              {p.depth !== undefined && (
+                <span className="font-pixel text-[9px] text-[#fff6dc] tabular-nums mt-1">{p.depth.toLocaleString("en-US")}m</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Pop-up with the duel link in a box and a copy button. */
+function ShareModal(props: { link: string; mobile: boolean; action: string; onClose: () => void }) {
+  const [status, setStatus] = useState<string | null>(null);
+  const copy = async () => {
+    sound.play("click");
+    setStatus((await copyText(props.link)) ? "LINK COPIED!" : "COPY FAILED. SELECT THE LINK AND COPY IT.");
+  };
+  return (
+    <Modal title="INVITE YOUR FRIENDS" onClose={props.onClose}>
+      <p className="font-body text-[18px] text-[#f6e7c8] leading-snug">
+        Share this link with your friends. Up to {DUEL_MAX_PLAYERS} pigs can dig the same prompts, and everyone appears on the
+        board as they finish.
+      </p>
+      <div className="mt-4 flex gap-2">
+        <input
+          className="px-input flex-1 min-w-0 text-[14px]"
+          readOnly
+          value={props.link}
+          aria-label="Duel link"
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <button className="px-btn px-btn-icon" onClick={() => void copy()} aria-label="Copy link" title="Copy link">
+          <PixelIcon {...LINK_ICON} size={2} />
+        </button>
+      </div>
+      <div className="mt-2 min-h-[14px] font-pixel text-[8px] text-[#8fcf5f]" aria-live="polite">
+        {status ?? ""}
+      </div>
+      <div className="mt-3 flex gap-2">
+        {props.mobile && typeof navigator !== "undefined" && "share" in navigator && (
+          <button
+            className="px-btn px-btn-dark"
+            onClick={() => void navigator.share({ text: "Dig against me in Truffillion!", url: props.link }).catch(() => {})}
+          >
+            SHARE…
+          </button>
+        )}
+        <button className="px-btn flex-1" onClick={props.onClose}>
+          {props.action}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function DuelBoard(props: { result: DuelResult; mobile: boolean; onInvite: () => void }) {
+  const { players, rounds, you } = props.result;
+  const order = players.map((p, i) => ({ ...p, i })).sort((a, b) => b.depth - a.depth);
+  const lead = order[0];
+  const tie = order.length > 1 && order[1].depth === lead.depth;
+  const alone = players.length === 1;
+  const label = (i: number) => (i === you ? "YOU" : players[i].name);
+  const title = alone ? "WAITING FOR FRIENDS…" : tie ? "DEAD HEAT AT THE TOP!" : lead.i === you ? "YOU DUG DEEPEST!" : `${lead.name.toUpperCase()} DUG DEEPEST!`;
+
+  return (
+    <SidePanel mobile={props.mobile}>
+      <div className="flex items-center justify-between">
+        <span className="font-pixel text-[9px] text-[#d9c9a3]">FRIEND DUEL</span>
+        <span className="font-pixel text-[9px] text-[#d9c9a3]">
+          {players.length}/{DUEL_MAX_PLAYERS} PIGS
+        </span>
+      </div>
+      <div className="mt-3 font-pixel text-[13px] sm:text-[16px] text-[#f0c95a]">{title}</div>
+      {alone && (
+        <p className="mt-2 font-body text-[17px] text-[#f6e7c8] leading-snug">
+          Share the link. Friends play the same prompts and appear here as they finish, splitting any answers you share.
+        </p>
+      )}
+
+      <Truffles pigs={order.map((p, rank) => ({ key: p.i, name: p.name, avatar: p.avatar, depth: p.depth, rank: rank + 1 }))} you={you} />
+
+      <div className="mt-4 flex flex-col gap-2">
+        <button className="px-btn w-full" onClick={props.onInvite}>
+          INVITE FRIENDS
+        </button>
+        <div className="flex gap-2">
+          <Link className="px-btn px-btn-dark flex-1 text-center" href="/duel">
+            NEW DUEL
+          </Link>
+          <Link className="px-btn px-btn-dark flex-1 text-center" href="/">
+            MENU
+          </Link>
+        </div>
+      </div>
+
+      <ol className="mt-4 flex flex-col gap-3">
+        {rounds.map((r, ri) => (
+          <li key={ri} className="border-t-4 border-[#1a100e] pt-2">
+            <div className="font-body text-[16px] text-[#f6e7c8]">{r.prompt}</div>
+            {r.answers.length === 0 && <div className="font-pixel text-[7px] text-[#5e4a42] mt-1">NOBODY FOUND ANYTHING</div>}
+            <ul className="mt-1 flex flex-col gap-[3px]">
+              {r.answers.map((a) => {
+                const mine = you !== null && a.by.includes(you);
+                return (
+                  <li key={a.canon} className="flex items-baseline gap-2 font-body text-[14px]" style={{ opacity: you === null || mine || alone ? 1 : 0.7 }}>
+                    <span className="shrink-0" style={{ color: TIERS[a.tier].color }}>
+                      {a.canon}
+                    </span>
+                    <span className="flex-1 truncate text-[13px] text-[#8a7d72]">{a.by.map(label).join(", ")}</span>
+                    <span className="shrink-0 font-pixel text-[7px] text-[#b8a48a]">
+                      {a.by.length > 1 ? `${a.full}/${a.by.length} = ` : ""}+{a.each}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 font-pixel text-[7px] leading-[12px] text-[#8a7d72]">
+        ANSWERS FOUND BY SEVERAL PIGS ARE SPLIT BETWEEN THEM. THIS BOARD UPDATES AS FRIENDS FINISH.
+      </p>
+    </SidePanel>
+  );
+}
