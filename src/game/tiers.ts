@@ -16,11 +16,11 @@ export interface TierInfo {
 
 export const TIERS: Record<Tier, TierInfo> = {
   0: { label: "NO DIG", short: "—", meters: 0, points: 0, share: 0, color: "#8a7d72", dark: "#3b302b", square: "⬛" },
-  1: { label: "COMMON", short: "C", meters: 40, points: 100, share: 0.2, color: "#d9c9a3", dark: "#6b5a3c", square: "🟫" },
-  2: { label: "UNCOMMON", short: "U", meters: 100, points: 250, share: 0.06, color: "#8fcf5f", dark: "#2f5f2a", square: "🟩" },
-  3: { label: "RARE", short: "R", meters: 190, points: 500, share: 0.02, color: "#5fb8ee", dark: "#1f4f7a", square: "🟦" },
-  4: { label: "VERY RARE", short: "V", meters: 300, points: 800, share: 0.006, color: "#c08af0", dark: "#4b2a78", square: "🟪" },
-  5: { label: "EXCEPTIONAL", short: "X", meters: 450, points: 1200, share: 0.0015, color: "#f0c95a", dark: "#7a5a12", square: "🟨" },
+  1: { label: "COMMON", short: "C", meters: 40, points: 100, share: 0.2, color: "#c9d3dc", dark: "#4f5a66", square: "⬜" },
+  2: { label: "UNCOMMON", short: "U", meters: 100, points: 250, share: 0.06, color: "#5fdc5a", dark: "#1f6a2a", square: "🟩" },
+  3: { label: "RARE", short: "R", meters: 190, points: 500, share: 0.02, color: "#4aa8ff", dark: "#173f7a", square: "🟦" },
+  4: { label: "VERY RARE", short: "V", meters: 300, points: 800, share: 0.006, color: "#b46bff", dark: "#4a2280", square: "🟪" },
+  5: { label: "EXCEPTIONAL", short: "X", meters: 450, points: 1200, share: 0.0015, color: "#ffb020", dark: "#7a4a08", square: "🟧" },
 };
 
 export const QUESTIONS_PER_DAY = 7;

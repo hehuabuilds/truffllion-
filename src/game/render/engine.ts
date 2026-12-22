@@ -1,5 +1,5 @@
 import { hash2 } from "../rng";
-import type { Tier } from "../tiers";
+import { TIERS, type Tier } from "../tiers";
 import { C, css, SOIL, bayer } from "./palette";
 import { PixBuf } from "./pixbuf";
 import { drawGlyph, pigFrame, PIG_AX, PIG_AY, PIG_H, PIG_W, type PigPose } from "./pig";
@@ -36,9 +36,9 @@ interface Butterfly {
 
 const TIER_ITEM: Record<number, [number, number, number]> = {
   1: [C.truffle, C.truffleLight, C.truffleDark],
-  2: [0x5a4030, 0x8fcf5f, 0x2f1f18],
-  3: [0x2f4f7a, 0x8fd0ff, 0x1a2a48],
-  4: [0x4b2a78, 0xd0a0ff, 0x2a1848],
+  2: [0x2f8a34, 0x8ff07a, 0x123a18],
+  3: [0x2a62c0, 0x8fd0ff, 0x10264e],
+  4: [0x6a32b0, 0xd8a8ff, 0x2a1050],
   5: [C.gold, C.goldLight, C.goldDark],
 };
 
@@ -512,7 +512,7 @@ export class Engine {
   }
 
   private burstSparkles(x: number, y: number, tier: number) {
-    const col = [0, 0xd9c9a3, 0x8fcf5f, 0x5fb8ee, 0xc08af0, 0xf0c95a][tier] ?? 0xffffff;
+    const col = parseInt((TIERS[tier as Tier]?.color ?? "#ffffff").slice(1), 16);
     const n = this.reduced ? 3 : 4 + tier * 3;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;

@@ -550,7 +550,10 @@ function QuestionPanel({ inputRef, ...props }: {
   const frac = props.timeLeft / SECONDS_PER_QUESTION;
   const segs = 25;
   const lit = Math.ceil(frac * segs);
-  const barColor = frac > 0.5 ? "#8fcf5f" : frac > 0.2 ? "#f0c95a" : "#e05a3a";
+  const barColor = frac > 0.5 ? "#5fdc5a" : frac > 0.2 ? "#ffd23a" : "#ff4a3a";
+  // the leading segment always pulses; the whole bar blinks once it turns yellow, faster in the red
+  const blinkAll = frac <= 0.5 && props.timeLeft > 0;
+  const period = props.timeLeft <= 3 ? 0.16 : frac <= 0.2 ? 0.28 : 0.6;
   return (
     <div
       className={`absolute inset-x-0 z-20 flex justify-center px-3 transition-opacity duration-200 ${props.hidden ? "opacity-0 pointer-events-none" : "opacity-100"} ${props.mobile ? "top-[68px]" : "bottom-6"}`}
@@ -591,7 +594,11 @@ function QuestionPanel({ inputRef, ...props }: {
         </div>
         <div className="mt-3 flex gap-[2px]" role="timer" aria-label={`${Math.ceil(props.timeLeft)} seconds left`}>
           {Array.from({ length: segs }, (_, i) => (
-            <span key={i} className="h-[6px] flex-1" style={{ background: i < lit ? barColor : "#3a2622" }} />
+            <span
+              key={i}
+              className={`h-[6px] flex-1 ${i < lit && (blinkAll || i === lit - 1) ? "anim-blink" : ""}`}
+              style={{ background: i < lit ? barColor : "#3a2622", animationDuration: `${blinkAll ? period : 0.6}s` }}
+            />
           ))}
         </div>
         <div className="mt-2 min-h-[14px] font-pixel text-[8px] leading-[14px] text-[#b8a48a] truncate">
@@ -635,13 +642,13 @@ function Reveal({ j, raw, mobile }: { j: Judgement; raw: string | null; mobile: 
           <>
             <div
               className={`font-pixel px-shadow-lg ${j.tier >= 4 ? "text-[22px] sm:text-[34px]" : "text-[18px] sm:text-[26px]"} ${j.tier === 5 ? "anim-shimmer" : ""}`}
-              style={{ color: tier.color }}
+              style={{ color: tier.color, textShadow: `0 0 ${4 + j.tier * 3}px ${tier.color}, 3px 3px 0 #1a100e` }}
             >
               {tier.label}!
             </div>
             <div className="font-body text-[24px] sm:text-[30px] text-[#fff6dc] px-shadow mt-2">{j.canon}</div>
             <div className="font-pixel text-[8px] sm:text-[9px] text-[#e8dcc4] px-shadow mt-2">{basis}</div>
-            <div className="font-pixel text-[14px] sm:text-[18px] text-[#fff6dc] px-shadow mt-3">+{j.meters} m</div>
+            <div className="font-pixel text-[14px] sm:text-[18px] px-shadow mt-3" style={{ color: tier.color }}>+{j.meters} m</div>
           </>
         ) : (
           <>
