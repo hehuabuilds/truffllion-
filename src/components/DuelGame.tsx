@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "@/game/audio";
 import {
   DUEL_DEFAULT_ROUNDS, DUEL_DEFAULT_SECONDS, DUEL_MAX_ANSWERS, DUEL_MAX_PLAYERS, DUEL_ROUND_OPTIONS, DUEL_SECONDS_OPTIONS,
-  pickAvatar, type DuelInfo, type DuelResult,
+  duelMoment, pickAvatar, type DuelInfo, type DuelLobby, type DuelResult, type DuelStage,
 } from "@/game/duel";
 import { Engine, type Sfx } from "@/game/render/engine";
 import { loadPrefs, playerId, savePrefs } from "@/game/storage";
@@ -14,7 +14,7 @@ import { LINK_ICON, PigAvatar } from "./avatars";
 import { Modal, PixelIcon, SPEAKER_OFF, SPEAKER_ON, TRUFFLE } from "./pixel";
 import { DepthRuler } from "./ruler";
 
-type Phase = "loading" | "intro" | "round" | "between" | "sealing" | "board" | "error";
+type Phase = "loading" | "intro" | "lobby" | "countdown" | "round" | "between" | "sealing" | "board" | "error";
 
 interface Find {
   raw: string;
@@ -45,6 +45,22 @@ function linkFor(id: string) {
   return `${window.location.origin}/duel/${id}`;
 }
 
+/** This tab's finds so far, so a reload mid-duel doesn't lose them. */
+const savedKey = (id: string) => `truffillion:duel:${id}`;
+function saveFinds(id: string, startAt: number, found: Find[][]) {
+  try {
+    sessionStorage.setItem(savedKey(id), JSON.stringify({ startAt, found }));
+  } catch {}
+}
+function loadFinds(id: string, startAt: number, rounds: number): Find[][] | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(savedKey(id)) ?? "null");
+    return d?.startAt === startAt && d.found?.length === rounds ? d.found : null;
+  } catch {
+    return null;
+  }
+}
+
 async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -62,7 +78,8 @@ export default function DuelGame() {
   const pending = useRef<Promise<void>[]>([]);
   const digChain = useRef<Promise<void>>(Promise.resolve()); // each find digs in turn
   const popKey = useRef(0);
-  const continueRef = useRef<(() => void) | null>(null);
+  const clock = useRef({ offset: 0, trip: Infinity }); // server clock minus this browser's
+  const readyRef = useRef(false);
   const foundRef = useRef<Find[][]>([]);
   const roundRef = useRef(0);
   const phaseRef = useRef<Phase>("loading");
@@ -83,13 +100,16 @@ export default function DuelGame() {
   const [seconds, setSeconds] = useState<number>(DUEL_DEFAULT_SECONDS);
   const [timeLeft, setTimeLeft] = useState<number>(DUEL_DEFAULT_SECONDS);
   const [shareOpen, setShareOpen] = useState(false);
-  const shareClosed = useRef<(() => void) | null>(null);
-  const [roundStart, setRoundStart] = useState(0);
+  const [stage, setStage] = useState<DuelStage>("lobby");
+  const [lobby, setLobby] = useState<DuelLobby | null>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [startAt, setStartAt] = useState<number | null>(null); // server time when round 1 begins
+  const [nextIn, setNextIn] = useState(0);
   const [input, setInput] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState(0);
   const [pop, setPop] = useState<{ key: number; tier: Tier; canon: string; meters: number; jinx: boolean } | null>(null);
-  const [canContinue, setCanContinue] = useState(false);
   const [depth, setDepth] = useState(0);
   const [result, setResult] = useState<DuelResult | null>(null);
 
@@ -157,6 +177,7 @@ export default function DuelGame() {
         setSeconds(d.seconds);
         setPrompts(d.prompts);
         setJoined(d.players);
+        setStage(d.stage);
         if (d.result) {
           setResult(d.result);
           setPhase("board");
@@ -179,16 +200,15 @@ export default function DuelGame() {
       setRound(r);
       setInput("");
       setNote(null);
-      setTimeLeft(seconds);
-      setRoundStart(Date.now());
       setPhase("round");
       window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
     },
-    [seconds, setPhase],
+    [setPhase],
   );
 
   const finish = useCallback(async () => {
     setPhase("sealing");
+    await Promise.all(pending.current); // words still being judged when time ran out
     const answers = foundRef.current.map((r) => r.map((f) => f.raw));
     try {
       const d = await call<DuelInfo>(`/api/duel/${duelId}`, { playerId: playerId(), name: name.trim(), answers });
@@ -202,73 +222,172 @@ export default function DuelGame() {
     }
   }, [duelId, name, setPhase]);
 
-  const endRound = useCallback(async () => {
-    if (phaseRef.current !== "round") return;
-    setPhase("between");
-    await Promise.all(pending.current);
-    pending.current = [];
-    await digChain.current; // let the last dig land
-    const r = roundRef.current;
-    const finds = foundRef.current[r] ?? [];
-    if (finds.length === 0) await engineRef.current!.miss("timeout");
-    setCanContinue(true);
-    await new Promise<void>((res) => (continueRef.current = res));
-    continueRef.current = null;
-    setCanContinue(false);
-    sound.play("click");
-    if (r + 1 < rounds) startRound(r + 1);
-    else void finish();
-  }, [finish, rounds, setPhase, startRound]);
+  const endRound = useCallback(
+    (r: number) => {
+      roundRef.current = r;
+      setRound(r);
+      setPhase("between");
+      void Promise.all(pending.current).then(() => {
+        if (foundRef.current[r]?.length || phaseRef.current !== "between") return;
+        digChain.current = digChain.current.then(() => engineRef.current?.miss("timeout"));
+      });
+    },
+    [setPhase],
+  );
 
-  // round timer
+  /** Everything from the countdown to the board follows one start time, the same for every player. */
+  const startClock = useCallback(
+    (id: string, at: number, total: number) => {
+      const kept = loadFinds(id, at, total);
+      foundRef.current = kept ?? Array.from({ length: total }, () => []);
+      setFound(foundRef.current);
+      setShareOpen(false);
+      setNextIn(0);
+      setStartAt(at);
+      setPhase("countdown");
+      const engine = engineRef.current!;
+      digChain.current = engine.begin();
+      const dug = (kept ?? []).flat().reduce((m, f) => m + f.meters, 0);
+      if (dug) digChain.current = digChain.current.then(() => engine.dig(2, dug));
+    },
+    [setPhase],
+  );
+
   useEffect(() => {
-    if (phase !== "round") return;
-    let lastWhole = seconds;
-    const tick = () => {
-      const left = Math.max(0, seconds - (Date.now() - roundStart) / 1000);
-      setTimeLeft(left);
-      const whole = Math.ceil(left);
-      if (whole !== lastWhole && whole <= 5 && whole > 0) sound.play("tick");
-      lastWhole = whole;
-      if (left <= 0) void endRound();
+    if (startAt === null) return;
+    let done = false;
+    let lastBeep = 0;
+    const beep = (whole: number, from: number) => {
+      if (whole !== lastBeep && whole > 0 && whole <= from) sound.play("tick");
+      lastBeep = whole;
     };
-    tick();
+    const tick = () => {
+      if (done) return;
+      const since = Date.now() + clock.current.offset - startAt;
+      if (since < 0) {
+        const whole = Math.ceil(-since / 1000);
+        setNextIn(whole);
+        beep(whole, 3);
+        return;
+      }
+      const m = duelMoment(since, rounds, seconds);
+      if (m.left > 0) {
+        if (phaseRef.current !== "round" || roundRef.current !== m.round) startRound(m.round);
+        setTimeLeft(m.left / 1000);
+        beep(Math.ceil(m.left / 1000), 5);
+      } else if (m.over) {
+        done = true;
+        void finish();
+      } else {
+        if (phaseRef.current !== "between" || roundRef.current !== m.round) endRound(m.round);
+        setNextIn(Math.ceil(m.nextIn / 1000));
+        if (m.round < rounds - 1) beep(Math.ceil(m.nextIn / 1000), 3);
+      }
+    };
     const id = window.setInterval(tick, 100);
     return () => window.clearInterval(id);
-  }, [phase, roundStart, seconds, endRound]);
+  }, [startAt, rounds, seconds, startRound, endRound, finish]);
+
+  /* ------------------------------ lobby ------------------------------ */
+
+  /** Says "I'm here" to the lobby and lines this browser's clock up with the server's. */
+  const visit = useCallback(
+    async (id: string, start = false) => {
+      const sent = performance.now();
+      const d = await call<DuelLobby>(`/api/duel/${id}/lobby`, { player: playerId(), name: name.trim(), ready: readyRef.current, start });
+      // the quickest reply gives the most accurate reading
+      const trip = Math.max(0, performance.now() - sent - d.took);
+      if (trip < clock.current.trip) clock.current = { trip, offset: d.now + trip / 2 - Date.now() };
+      return d;
+    },
+    [name],
+  );
+
+  const enter = useCallback(
+    (id: string, d: DuelLobby, total: number) => {
+      setStage(d.stage);
+      if (d.stage === "live") startClock(id, d.startAt!, total);
+      else if (d.stage === "over") setPhase("intro"); // missed it: they can still dig on their own clock
+      else {
+        setLobby(d);
+        setPhase("lobby");
+      }
+    },
+    [setPhase, startClock],
+  );
+
+  useEffect(() => {
+    if (phase !== "lobby" || !duelId) return;
+    let stopped = false;
+    let timer = 0;
+    const loop = async () => {
+      try {
+        const d = await visit(duelId);
+        if (stopped || phaseRef.current !== "lobby") return;
+        setNote(null);
+        enter(duelId, d, rounds);
+      } catch {
+        if (!stopped) setNote("Lost the scent. Reconnecting…");
+      }
+      if (!stopped) timer = window.setTimeout(loop, 1000);
+    };
+    timer = window.setTimeout(loop, 300);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [phase, duelId, rounds, visit, enter]);
+
+  const toggleReady = () => {
+    sound.play("click");
+    readyRef.current = !ready;
+    setReady(!ready);
+    if (duelId) void visit(duelId).catch(() => {}); // tell the host now, not at the next poll
+  };
+
+  const pressStart = async () => {
+    if (!duelId || busy) return;
+    sound.play("click");
+    setBusy(true);
+    try {
+      const d = await visit(duelId, true);
+      if (phaseRef.current === "lobby") enter(duelId, d, rounds);
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+    setBusy(false);
+  };
 
   const begin = async () => {
+    if (busy) return;
     sound.unlock();
     sound.setEnabled(soundOn);
     sound.play("click");
     const prefs = loadPrefs();
     if (name.trim() !== prefs.nickname) savePrefs({ ...prefs, nickname: name.trim().slice(0, 16) });
-    let total = rounds;
-    if (!duelId) {
-      // a brand-new duel gets its own link the moment it's created; offer it before digging
-      try {
-        const d = await call<DuelInfo>("/api/duel/new", { rounds, seconds });
-        setDuelId(d.id);
+    setBusy(true);
+    try {
+      if (!duelId) {
+        // a brand-new duel gets its own link the moment it's created; offer it over the lobby
+        const d = await call<DuelInfo>("/api/duel/new", { rounds, seconds, player: playerId(), name: name.trim() });
         setSeed(d.seed);
         setRounds(d.rounds);
         setSeconds(d.seconds);
         setPrompts(d.prompts);
-        total = d.rounds;
         window.history.replaceState(null, "", `/duel/${d.id}`);
-      } catch (e) {
-        setError((e as Error).message);
-        setPhase("error");
-        return;
-      }
-      setPhase("between");
-      setShareOpen(true);
-      await new Promise<void>((res) => (shareClosed.current = res));
+        const l = await visit(d.id);
+        setDuelId(d.id);
+        enter(d.id, l, d.rounds);
+        setShareOpen(true);
+      } else if (stage === "over") {
+        clock.current.offset = 0;
+        startClock(duelId, Date.now() + 3000, rounds);
+      } else enter(duelId, await visit(duelId), rounds);
+    } catch (e) {
+      setError((e as Error).message);
+      setPhase("error");
     }
-    foundRef.current = Array.from({ length: total }, () => []);
-    setFound(foundRef.current);
-    setPhase("between");
-    await engineRef.current!.begin();
-    startRound(0);
+    setBusy(false);
   };
 
   const buzz = useCallback((msg: string) => {
@@ -310,6 +429,7 @@ export default function DuelGame() {
           const { find, fresh } = hit as { find: Find; fresh: string[] };
           foundRef.current = next;
           setFound(next);
+          if (startAt !== null) saveFinds(duelId, startAt, next);
           const who = fresh.length === 1 ? fresh[0] : `${fresh.length} pigs`;
           buzz(`Jinx! ${who} just said ${find.canon} too. Split ${find.full}/${find.shared.length + 1}.`);
           setPop({ key: ++popKey.current, tier: find.tier, canon: find.canon, meters: find.meters, jinx: true });
@@ -318,7 +438,7 @@ export default function DuelGame() {
     };
     const id = window.setInterval(poll, 1500);
     return () => window.clearInterval(id);
-  }, [phase, duelId, round, buzz]);
+  }, [phase, duelId, round, buzz, startAt]);
 
   const submit = () => {
     const text = input.trim();
@@ -350,6 +470,7 @@ export default function DuelGame() {
         const next = foundRef.current.map((x, i) => (i === r ? [...x, find] : x));
         foundRef.current = next;
         setFound(next);
+        if (duelId && startAt !== null) saveFinds(duelId, startAt, next);
         if (shared.length) {
           const who = shared.length === 1 ? shared[0] : `${shared.length} pigs`;
           buzz(`Jinx! ${who} said ${j.canon} too. Split ${find.full}/${shared.length + 1}.`);
@@ -371,13 +492,8 @@ export default function DuelGame() {
     if (on) window.setTimeout(() => sound.play("click"), 30);
   };
 
-  const closeShare = () => {
-    setShareOpen(false);
-    shareClosed.current?.();
-    shareClosed.current = null;
-  };
-
-  // while on the board, pick up friends who finish after you
+  // while on the board, pick up friends who finish after you (at once if you dug together)
+  const waiting = (result?.players.length ?? 0) < (lobby?.players.length ?? 0);
   useEffect(() => {
     if (phase !== "board" || !duelId) return;
     const id = window.setInterval(() => {
@@ -388,9 +504,9 @@ export default function DuelGame() {
           setJoined(d.players);
         })
         .catch(() => {});
-    }, 12000);
+    }, waiting ? 2000 : 12000);
     return () => window.clearInterval(id);
-  }, [phase, duelId]);
+  }, [phase, duelId, waiting]);
 
   /* ------------------------------ view ------------------------------- */
 
@@ -468,7 +584,11 @@ export default function DuelGame() {
               : joined.length > 1
                 ? `${joined.length} PIGS HAVE DUG HERE`
                 : duelId
-                  ? "JOIN THE DUEL"
+                  ? stage === "live"
+                    ? "THIS DUEL IS ON NOW"
+                    : stage === "over"
+                      ? "THIS DUEL HAS FINISHED"
+                      : "JOIN THE DUEL"
                   : "DUEL YOUR FRIENDS"}
           </div>
           {(
@@ -489,7 +609,11 @@ export default function DuelGame() {
             <li>
               {joined.length
                 ? "▸ Their answers stay hidden until you finish."
-                : `▸ Then share the link. Up to ${DUEL_MAX_PLAYERS} friends can play the same prompts.`}
+                : stage === "live"
+                  ? "▸ Jump in at the current round."
+                  : stage === "over"
+                    ? "▸ You can still dig the same prompts now."
+                    : `▸ Everyone digs at the same time. Up to ${DUEL_MAX_PLAYERS} pigs.`}
             </li>
           </ul>
           {!duelId && (
@@ -514,11 +638,32 @@ export default function DuelGame() {
               aria-label="Your name"
               autoComplete="off"
             />
-            <button type="submit" className="px-btn" autoFocus>
-              {duelId ? "ACCEPT" : "CREATE"}
+            <button type="submit" className="px-btn" autoFocus disabled={busy}>
+              {!duelId ? "CREATE" : stage === "over" ? "DIG" : "JOIN"}
             </button>
           </form>
         </Centered>
+      )}
+
+      {phase === "lobby" && lobby && (
+        <Lobby
+          lobby={lobby}
+          ready={ready}
+          busy={busy}
+          note={note}
+          rounds={rounds}
+          seconds={seconds}
+          onReady={toggleReady}
+          onStart={() => void pressStart()}
+          onInvite={() => setShareOpen(true)}
+        />
+      )}
+
+      {phase === "countdown" && nextIn > 0 && (
+        <div className="absolute inset-x-0 top-[24%] z-30 flex flex-col items-center gap-4 pointer-events-none" role="timer">
+          <div className="font-pixel text-[12px] sm:text-[15px] text-[#fff6dc] px-shadow-lg">GET READY</div>
+          <div key={nextIn} className="anim-pop font-pixel text-[48px] sm:text-[72px] text-[#f0c95a] px-shadow-lg tabular-nums">{nextIn}</div>
+        </div>
       )}
 
       {playing && prompts.length > 0 && (
@@ -612,14 +757,14 @@ export default function DuelGame() {
         </div>
       )}
 
-      {phase === "between" && canContinue && (
+      {phase === "between" && (
         <div className="absolute inset-x-0 z-30 flex flex-col items-center gap-3 px-4" style={{ bottom: mobile ? "5dvh" : "7dvh" }}>
           <div className="anim-pop font-pixel text-[12px] sm:text-[15px] text-[#fff6dc] px-shadow-lg">
             {roundMeters > 0 ? `ROUND ${round + 1}: +${roundMeters}m` : `ROUND ${round + 1}: NOTHING FOUND`}
           </div>
-          <button autoFocus className="anim-pop px-btn px-btn-lg" onClick={() => continueRef.current?.()}>
-            {round + 1 < rounds ? "NEXT ROUND" : "FINISH"} <span aria-hidden="true">▼</span>
-          </button>
+          <div className="font-pixel text-[10px] sm:text-[12px] text-[#f0c95a] px-shadow-lg tabular-nums" role="timer">
+            {round + 1 < rounds ? `NEXT ROUND IN ${nextIn}` : "THAT'S THE LAST ROUND!"}
+          </div>
         </div>
       )}
 
@@ -635,8 +780,7 @@ export default function DuelGame() {
         <ShareModal
           link={linkFor(duelId)}
           mobile={mobile}
-          action={phase === "board" ? "DONE" : "START DIGGING"}
-          onClose={closeShare}
+          onClose={() => setShareOpen(false)}
         />
       )}
     </div>
@@ -713,7 +857,7 @@ function Choice<T extends number>(props: {
 }
 
 /** The players, as pig avatars side by side. */
-function Truffles(props: { pigs: { key: number; name: string; avatar: number; depth?: number; rank?: number }[]; you: number | null }) {
+function Truffles(props: { pigs: { key: number; name: string; avatar: number; depth?: number; rank?: number; status?: string; good?: boolean }[]; you: number | null }) {
   return (
     <section className="mt-4 text-left" aria-label="Truffles">
       <h3 className="font-pixel text-[8px] sm:text-[9px] text-[#d9c9a3] mb-2">TRUFFLES</h3>
@@ -730,6 +874,11 @@ function Truffles(props: { pigs: { key: number; name: string; avatar: number; de
               {me && <span className="absolute right-[6px] top-[5px] font-pixel text-[7px] text-[#f0c95a]">YOU</span>}
               <PigAvatar index={p.avatar} size={4} />
               <span className="mt-2 max-w-full truncate font-body text-[16px] text-[#fff6dc]">{p.name}</span>
+              {p.status && (
+                <span className="mt-1 font-pixel text-[7px]" style={{ color: p.good ? "#5fdc5a" : "#b8a48a" }}>
+                  {p.status}
+                </span>
+              )}
               {p.depth !== undefined && (
                 <span className="font-pixel text-[9px] text-[#fff6dc] tabular-nums mt-1">{p.depth.toLocaleString("en-US")}m</span>
               )}
@@ -741,8 +890,78 @@ function Truffles(props: { pigs: { key: number; name: string; avatar: number; de
   );
 }
 
+/** Everyone waiting to dig. Friends say they're ready; then the host starts it for all of them at once. */
+function Lobby(props: {
+  lobby: DuelLobby;
+  ready: boolean;
+  busy: boolean;
+  note: string | null;
+  rounds: number;
+  seconds: number;
+  onReady: () => void;
+  onStart: () => void;
+  onInvite: () => void;
+}) {
+  const { players, canStart } = props.lobby;
+  const host = players.find((p) => p.host);
+  const isHost = Boolean(host?.you);
+  const unready = players.filter((p) => !p.host && !p.ready);
+  const waitingFor = unready.length === 1 ? unready[0].name : `${unready.length} pigs`;
+  const hint = isHost
+    ? players.length < 2
+      ? "Waiting for a friend to join…"
+      : canStart
+        ? "Everyone's ready!"
+        : `Waiting for ${waitingFor} to be ready…`
+    : !props.ready
+      ? "Click ready when you're set."
+      : host?.away
+        ? `Waiting for ${host.name} to come back…`
+        : unready.some((p) => !p.you)
+          ? "Waiting for everyone to be ready…"
+          : `Waiting for ${host?.name ?? "the host"} to start…`;
+  return (
+    <Centered>
+      <div className="font-pixel text-[13px] sm:text-[16px] text-[#f0c95a]">THE LOBBY</div>
+      <div className="mt-2 font-pixel text-[8px] text-[#d9c9a3]">
+        {props.rounds} ROUNDS · {props.seconds}S EACH
+      </div>
+      <Truffles
+        pigs={players.map((p, i) => {
+          const ready = p.you && !p.host ? props.ready : p.ready;
+          return {
+            key: i,
+            name: p.name,
+            avatar: p.avatar,
+            status: p.away ? "AWAY" : p.host ? "HOST" : ready ? "READY" : "NOT READY",
+            good: !p.host && ready,
+          };
+        })}
+        you={players.findIndex((p) => p.you)}
+      />
+      <p className="mt-4 font-body text-[18px] text-[#f6e7c8]" aria-live="polite">
+        {props.note ?? hint}
+      </p>
+      <div className="mt-4 flex gap-2">
+        <button className="px-btn px-btn-dark" onClick={props.onInvite}>
+          INVITE
+        </button>
+        {isHost ? (
+          <button className="px-btn flex-1" onClick={props.onStart} disabled={!canStart || props.busy}>
+            START
+          </button>
+        ) : (
+          <button className={`px-btn flex-1 ${props.ready ? "px-btn-dark" : ""}`} onClick={props.onReady} aria-pressed={props.ready}>
+            {props.ready ? "UNREADY" : "READY"}
+          </button>
+        )}
+      </div>
+    </Centered>
+  );
+}
+
 /** Pop-up with the duel link in a box and a copy button. */
-function ShareModal(props: { link: string; mobile: boolean; action: string; onClose: () => void }) {
+function ShareModal(props: { link: string; mobile: boolean; onClose: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
   const copy = async () => {
     sound.play("click");
@@ -751,8 +970,8 @@ function ShareModal(props: { link: string; mobile: boolean; action: string; onCl
   return (
     <Modal title="INVITE YOUR FRIENDS" onClose={props.onClose}>
       <p className="font-body text-[18px] text-[#f6e7c8] leading-snug">
-        Share this link with your friends. Up to {DUEL_MAX_PLAYERS} pigs can dig the same prompts, and everyone appears on the
-        board as they finish.
+        Share this link with your friends. Up to {DUEL_MAX_PLAYERS} pigs can dig together. You can start once everyone who joins
+        is ready.
       </p>
       <div className="mt-4 flex gap-2">
         <input
@@ -779,7 +998,7 @@ function ShareModal(props: { link: string; mobile: boolean; action: string; onCl
           </button>
         )}
         <button className="px-btn flex-1" onClick={props.onClose}>
-          {props.action}
+          DONE
         </button>
       </div>
     </Modal>

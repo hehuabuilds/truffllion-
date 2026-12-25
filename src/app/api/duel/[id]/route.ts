@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { bad, rateLimited } from "@/server/http";
 import { cleanAnswers, cleanName, cleanPlayerId, duelInfo, validId } from "@/server/duel";
 import { duelsAvailable, duelStore } from "@/server/duelStore";
+import { lobbyAvatars } from "@/server/lobby";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -35,7 +36,9 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     if (!row) return bad("No such duel.", 404);
     const answers = cleanAnswers(body.answers, row.rounds);
     if (!answers) return bad("Bad play");
-    const added = await store.add(id, { playerId, name: cleanName(body.name), answers, at: Date.now() });
+    // the pig they had in the lobby: friends submit at the same moment, so it can't be picked from who's in already
+    const avatar = lobbyAvatars(await store.lobby(id)).get(playerId);
+    const added = await store.add(id, { playerId, avatar, name: cleanName(body.name), answers, at: Date.now() });
     if (added === "full") return bad("This duel is full.", 409);
     // "exists" is fine: a retried submit just returns the current result
     return Response.json(await duelInfo(id, playerId));

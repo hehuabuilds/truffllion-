@@ -55,6 +55,7 @@ alter table duels enable row level security;
 alter table duel_plays enable row level security;
 
 -- Correct answers given mid-round, so friends digging at the same time jinx each other live.
+-- Rows with round = -1 are the lobby instead: canon is here, ready, host or start (see src/server/duelStore.ts).
 create table if not exists duel_live (
   duel_id     text not null references duels(id) on delete cascade,
   player_id   text not null,

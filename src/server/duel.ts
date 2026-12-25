@@ -2,12 +2,13 @@ import { randomBytes } from "node:crypto";
 import { BANK, type BankQuestion } from "@/game/bank";
 import {
   DUEL_DEFAULT_ROUNDS, DUEL_DEFAULT_SECONDS, DUEL_MAX_ANSWERS, DUEL_MAX_PLAYERS, DUEL_ROUND_OPTIONS, DUEL_SECONDS_OPTIONS,
-  type DuelAnswer, type DuelInfo, type DuelResult,
+  duelStage, type DuelAnswer, type DuelInfo, type DuelResult,
 } from "@/game/duel";
 import { mulberry32, shuffle } from "@/game/rng";
 import type { Judgement } from "@/game/tiers";
 import { duelStore, type DuelPlay, type LiveFind } from "./duelStore";
 import { judge } from "./judge";
+import { startOf } from "./lobby";
 
 /** Short, unambiguous duel codes for links: /duel/k7m2qx9p */
 const ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -174,7 +175,8 @@ export async function duelInfo(id: string, playerId: string | null): Promise<Due
   const store = duelStore();
   const row = await store.get(id);
   if (!row) return null;
-  const plays = await store.plays(id);
+  const [plays, lobby] = await Promise.all([store.plays(id), store.lobby(id)]);
+  const stage = duelStage(startOf(lobby), row.rounds, row.seconds, Date.now());
   const you = playerId ? plays.findIndex((p) => p.playerId === playerId) : -1;
   return {
     id,
@@ -184,6 +186,8 @@ export async function duelInfo(id: string, playerId: string | null): Promise<Due
     prompts: duelQuestions(row.seed, row.rounds).map((q) => q.prompt),
     players: plays.map((p) => ({ name: p.name, avatar: p.avatar })),
     full: plays.length >= DUEL_MAX_PLAYERS,
+    // duels from before lobbies have plays but no start time
+    stage: stage === "lobby" && plays.length ? "over" : stage,
     // answers stay hidden until you've played yourself
     result: you >= 0 ? { ...(await scoreAll(id, row.seed, row.rounds, plays)), you } : null,
   };

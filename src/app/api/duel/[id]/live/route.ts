@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Polled mid-round: which of your words someone else has just said too. */
 export async function GET(request: NextRequest, ctx: Ctx) {
-  if (rateLimited(request, 120, "live")) return bad("Slow down, little pig.", 429);
+  if (rateLimited(request, 900, "live")) return bad("Slow down, little pig.", 429);
   const { id } = await ctx.params;
   const q = request.nextUrl.searchParams;
   const player = cleanPlayerId(q.get("player"));

@@ -1,5 +1,5 @@
 import { bad, rateLimited } from "@/server/http";
-import { cleanSettings, duelInfo, newDuelId, newSeed } from "@/server/duel";
+import { cleanName, cleanPlayerId, cleanSettings, duelInfo, newDuelId, newSeed } from "@/server/duel";
 import { duelsAvailable, duelStore } from "@/server/duelStore";
 
 /** Starts a duel: a fresh code (the link) and seed (the prompts). */
@@ -9,7 +9,10 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const id = newDuelId();
   try {
-    await duelStore().create({ id, seed: newSeed(), ...cleanSettings(body ?? {}) });
+    const store = duelStore();
+    await store.create({ id, seed: newSeed(), ...cleanSettings(body ?? {}) });
+    const host = cleanPlayerId(body?.player);
+    if (host) await store.touch(id, [{ playerId: host, name: cleanName(body.name), kind: "host", at: Date.now() }]);
     return Response.json(await duelInfo(id, null));
   } catch (err) {
     console.error("[truffillion] create duel failed:", err);

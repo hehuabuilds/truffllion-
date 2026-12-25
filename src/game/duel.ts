@@ -28,6 +28,47 @@ export function pickAvatar(playerId: string, taken: number[]): number {
 export const DUEL_MAX_ANSWERS = 25;
 export const DUEL_MAX_PLAYERS = 20;
 
+/** Between the host pressing START and round 1. */
+export const DUEL_COUNTDOWN_MS = 5_000;
+/** Between one round ending and the next beginning. */
+export const DUEL_BREAK_MS = 5_000;
+/** After the last round, before the board. */
+export const DUEL_OUTRO_MS = 2_500;
+
+/** Every round's place on the clock follows from one start time, so all players see the same thing at once. */
+export function duelMoment(sinceStart: number, rounds: number, seconds: number): { round: number; left: number; nextIn: number; over: boolean } {
+  const length = seconds * 1000;
+  const period = length + DUEL_BREAK_MS;
+  const round = Math.min(rounds - 1, Math.max(0, Math.floor(sinceStart / period)));
+  const within = sinceStart - round * period;
+  return {
+    round,
+    left: Math.max(0, length - within),
+    nextIn: Math.max(0, period - within),
+    over: round === rounds - 1 && within >= length + DUEL_OUTRO_MS,
+  };
+}
+
+export type DuelStage = "lobby" | "live" | "over";
+export function duelStage(startAt: number | null, rounds: number, seconds: number, now: number): DuelStage {
+  if (startAt === null) return "lobby";
+  const m = duelMoment(now - startAt, rounds, seconds);
+  return m.round === rounds - 1 && m.left <= 0 ? "over" : "live";
+}
+
+/** What POST /api/duel/:id/lobby returns. */
+export interface DuelLobby {
+  /** Server time when round 1 begins, once the host has started. */
+  startAt: number | null;
+  stage: DuelStage;
+  /** You're the host and everyone else is ready. */
+  canStart: boolean;
+  players: { name: string; avatar: number; host: boolean; ready: boolean; away: boolean; you: boolean }[];
+  /** Server clock on reply, and how long the server took, so the browser can line its clock up. */
+  now: number;
+  took: number;
+}
+
 export interface DuelAnswer {
   canon: string;
   tier: Tier;
@@ -54,6 +95,8 @@ export interface DuelInfo {
   /** Players who have finished, in join order. */
   players: { name: string; avatar: number }[];
   full: boolean;
+  /** Waiting for players, being played right now, or finished (latecomers play on their own clock). */
+  stage: DuelStage;
   /** Present only once the requester has played: everyone's answers. */
   result: DuelResult | null;
 }

@@ -25,7 +25,7 @@ No account, database or API key is needed to play. Progress, streaks and stats l
 | Renderer: canvas, nearest-neighbour, procedural 64px chunks, parallax | `src/game/render/*` |
 | Pig sprite: composed from parts, auto-outlined, cached per pose | `src/game/render/pig.ts` |
 | Sound: synthesised WebAudio, nothing plays before the first interaction | `src/game/audio.ts` |
-| Friend duels: one link per duel (`/duel/<code>`), up to 20 players, 5 shared prompts, many answers each; an answer found by k players gives each 1/k of its metres | `src/server/duel.ts`, `src/server/duelStore.ts`, `/api/duel/*`, `/duel` |
+| Friend duels: one link per duel (`/duel/<code>`), up to 20 players, the same prompts, many answers each; an answer found by k players gives each 1/k of its metres. Friends ready up in a lobby, then every countdown, round and break follows one server start time (`duelMoment` in `src/game/duel.ts`) | `src/server/duel.ts`, `src/server/lobby.ts`, `src/server/duelStore.ts`, `/api/duel/*`, `/duel` |
 | UI | `src/components/*` |
 
 The answer bank never ships to the browser. Every guess is judged by the server.
