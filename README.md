@@ -16,8 +16,8 @@ No account, database or API key is needed to play. Progress, streaks and stats l
 
 | Area | Where |
 | --- | --- |
-| Question bank: 20 questions, about 1,650 curated answers with aliases and tiers | `src/game/bank/*.ts` (server-only) |
-| Matching: accents, plurals, transliteration skeletons, typo tolerance | `src/game/match.ts` |
+| Question bank: 84 questions, about 11,900 curated answers with aliases and tiers | `src/game/bank/*.ts` (server-only) |
+| Matching: accents, plurals, transliteration skeletons, typo tolerance (a correctly spelled food is never treated as a typo of a different one) | `src/game/match.ts` |
 | Daily selection: deterministic, rolls over at 00:00 UTC, least-recently-used rotation | `src/game/daily.ts`, `src/game/calendar.ts` |
 | Rarity: curated estimate, then smoothed observed frequency | `src/game/rarity.ts` |
 | Judge: bank, then observed stats, then optional AI fallback | `src/server/judge.ts` |
@@ -32,8 +32,19 @@ The answer bank never ships to the browser. Every guess is judged by the server.
 
 ### Adding questions
 
-Append a `defineQuestion(id, prompt, example, answers)` to a bank file. Each answer line is
-`<tier> Canonical name/alias/alias`, with tier 1 = common through 5 = exceptional.
+Use `defineQuestion(id, prompt, example, answers, generic?)`. Each answer line is
+`<tier> Name/alias; Name/alias`, with tier 1 = common through 5 = exceptional. `generic` lists
+words players may add or leave out, such as `["soup"]`.
+
+Past digs and existing duels depend on the order of `BANK`, so only add questions at the very end
+(the bottom of `kitchen.ts`, or a new file listed last in `bank/index.ts`). Then add an entry to
+`EPOCHS` in `src/game/daily.ts` with the new size and the first day that should use it, and run:
+
+```bash
+npx tsx scripts/check-bank.ts          # duplicate ids, unreachable answers, repeat gap
+npx tsx scripts/check-bank.ts --near   # also lists similarly spelled answers
+```
+
 Only add answers you are sure are real. Anything unlisted falls through to the AI judge
 (if configured) or counts as a miss.
 

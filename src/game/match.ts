@@ -4,6 +4,7 @@
  *
  *   "Char koay teow" → skeleton "charkoayteow" ≈ "charkwayteow" (1 edit)
  */
+import { BANK } from "./bank";
 import type { BankAnswer, BankQuestion } from "./bank/types";
 
 const GENERIC = new Set([
@@ -45,6 +46,7 @@ export function skeleton(norm: string): string {
   s = s
     .replace(/ph/g, "f")
     .replace(/gh/g, "g")
+    .replace(/wh/g, "w")
     .replace(/ck/g, "k")
     .replace(/qu/g, "kw")
     .replace(/q/g, "k")
@@ -60,15 +62,22 @@ export function skeleton(norm: string): string {
   return s;
 }
 
-function variants(norm: string): string[] {
+function variants(norm: string, extra: readonly string[] = []): string[] {
+  const isExtra = (w: string) => extra.includes(singularWord(w));
+  const isGeneric = (w: string) => GENERIC.has(singularWord(w)) || isExtra(w);
   const out = new Set<string>([norm]);
   const words = norm.split(" ");
   // drop leading/trailing generic words ("orecchiette pasta", "the brie")
-  let a = 0;
-  let b = words.length;
-  while (b - a > 1 && GENERIC.has(singularWord(words[a]))) a++;
-  while (b - a > 1 && GENERIC.has(singularWord(words[b - 1]))) b--;
-  out.add(words.slice(a, b).join(" "));
+  const strip = (skip: (w: string) => boolean) => {
+    let a = 0;
+    let b = words.length;
+    while (a < b && skip(words[a])) a++;
+    while (b > a && skip(words[b - 1])) b--;
+    return words.slice(a, b).join(" ");
+  };
+  // When every word is generic ("mushroom soup"), drop only the question's own
+  // word, so "mushroom" counts and a bare "soup" does not.
+  out.add(strip(isGeneric) || strip(isExtra));
   // "a", "an" articles
   if (words[0] === "a" || words[0] === "an") out.add(words.slice(1).join(" "));
   return [...out].filter(Boolean);
@@ -124,7 +133,7 @@ function indexFor(q: BankQuestion): QuestionIndex {
   idx = { exact: new Map(), skel: new Map(), entries: [] };
   for (const ans of q.answers) {
     for (const name of ans.names) {
-      for (const v of variants(normalize(name))) {
+      for (const v of variants(normalize(name), q.generic)) {
         idx.exact.set(v, better(idx.exact.get(v), ans));
         const sk = skeleton(v);
         if (sk.length >= 2) {
@@ -138,6 +147,38 @@ function indexFor(q: BankQuestion): QuestionIndex {
   return idx;
 }
 
+let foods: Map<string, BankAnswer[]> | null = null;
+
+/** Every answer in the whole bank, by exact name. */
+function foodsNamed(norm: string): BankAnswer[] {
+  if (!foods) {
+    foods = new Map();
+    for (const q of BANK) {
+      for (const ans of q.answers) {
+        for (const name of ans.names) {
+          const key = normalize(name);
+          const list = foods.get(key);
+          if (list) list.push(ans);
+          else foods.set(key, [ans]);
+        }
+      }
+    }
+  }
+  return foods.get(norm) ?? [];
+}
+
+/**
+ * True when the input is a correctly spelled food that isn't this answer:
+ * "mustard" is not a typo of "custard". Alternate spellings the bank lists
+ * together anywhere ("som tum/som tam") still count as the same food.
+ */
+function isAnotherFood(norm: string, answer: BankAnswer): boolean {
+  const known = foodsNamed(norm);
+  if (known.length === 0) return false;
+  const target = new Set(answer.names.map(normalize));
+  return !known.some((a) => a.names.some((n) => target.has(normalize(n))));
+}
+
 export interface MatchResult {
   answer: BankAnswer;
   how: "exact" | "skeleton" | "fuzzy";
@@ -147,7 +188,7 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
   const norm = normalize(raw);
   if (norm.replace(/ /g, "").length < 2) return null;
   const idx = indexFor(q);
-  const vs = variants(norm);
+  const vs = variants(norm, q.generic);
 
   for (const v of vs) {
     const hit = idx.exact.get(v);
@@ -177,6 +218,6 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
       }
     }
   }
-  if (best && !tie) return { answer: best, how: "fuzzy" };
+  if (best && !tie && !isAnotherFood(norm, best)) return { answer: best, how: "fuzzy" };
   return null;
 }

@@ -19,13 +19,20 @@ export function validId(id: unknown): id is string {
   return typeof id === "string" && /^[2-9a-hjkmnp-z]{8}$/.test(id);
 }
 
+/**
+ * The low 31 bits are random; the bits above hold the bank size when the duel was made,
+ * so adding questions later never changes an existing duel's prompts.
+ */
+const SEED_SPAN = 2 ** 31;
+const FIRST_BANK_SIZE = 20; // duels from before sizes were recorded
 export function newSeed(): number {
-  return randomBytes(4).readUInt32BE() >>> 1;
+  return BANK.length * SEED_SPAN + (randomBytes(4).readUInt32BE() >>> 1);
 }
 
 /** The duel's prompts. Fewer rounds is a prefix of more, so round i is the same question either way. */
 export function duelQuestions(seed: number, rounds: number): BankQuestion[] {
-  return shuffle(BANK, mulberry32(seed ^ 0x5eed)).slice(0, rounds);
+  const size = Math.max(FIRST_BANK_SIZE, Math.floor(seed / SEED_SPAN));
+  return shuffle(BANK.slice(0, size), mulberry32(seed ^ 0x5eed)).slice(0, rounds);
 }
 
 export function cleanSettings(raw: { rounds?: unknown; seconds?: unknown }) {

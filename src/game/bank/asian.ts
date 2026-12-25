@@ -74,6 +74,10 @@ export const asian = [
 5 Cha guo
 5 Qing tuan/Qingtuan
 5 Shi zi bing/Persimmon cake
+1 Fried ice cream; Red bean bun/Red bean paste bun; Mango pudding; Red bean paste/Red bean cake; Glutinous rice dumpling
+2 Snow skin mooncake; Coconut tart; Fried milk; Taro balls; Sweet tofu; Coconut jelly/Coconut pudding; Sago/Tapioca pudding; Papaya milk; Steamed egg custard; Peanut soup; Almond cookies/Almond biscuit; Mochi; Husband cake; Caramelised sweet potato/Basi digua/Candied sweet potato/Toffee sweet potato; Toffee apple/Toffee banana/Banana fritters; Sweet potato balls; Milk pudding; Custard bun/Liu sha bao; Sponge cake; Peanut candy; Black sesame balls; White rabbit; Red bean pancake; Taro cake; Candied fruit; Bubble tea
+3 Baked sago pudding; Ice jelly/Aiyu/Aiyu jelly; Paper wrapped cake; Black sesame roll; Haw flakes; Rice wine dumplings; Sweet almond soup/Almond tea; Coconut bar; Mung bean pastry; Taro sago; Lotus seed soup; Horse shoe cake; Cat ear cookies; Egg yolk pastry/Dan huang su; Fried sesame twist; Red bean ice; Crystal cake; Deuk deuk tong/Ding ding tong; Walnut cookie/Hup toh soh/Hu tao su; Sweetheart; Pear soup/Snow pear soup; Sweet sticky rice; Date cake
+4 Er duo yan/Fried ear cake; Zha gao/Fried cake; Cha tang; Bing tang xue li; Niu she bing/Ox tongue pastry
 `,
   ),
   defineQuestion(
@@ -141,6 +145,10 @@ export const asian = [
 5 Tokoroten
 5 Kuzukiri
 5 Hachioji ramen
+1 Instant noodles/Cup noodles/Instant ramen; Tonkotsu ramen/Tonkotsu; Miso ramen; Shoyu ramen; Shio ramen; Curry udon; Cold soba; Buckwheat noodles; Beef udon/Niku udon
+2 Tempura udon; Spicy ramen; Nabeyaki udon; Curry ramen; Zaru udon; Sapporo ramen; Tori paitan; Kitakata ramen; Yakisoba pan; Kake soba; Kitsune soba; Mori soba; Bukkake udon; Butter corn ramen; Hiyashi udon; Vegetable ramen; Cold ramen/Cold noodles; Carbonara udon; Mentaiko udon; Tanuki soba; Konjac noodles; Cold somen; Naporitan/Napolitan/Spaghetti napolitan; Tsukimi udon; Tsukimi soba
+3 Jiro ramen; Iekei ramen; Wakayama ramen; Onomichi ramen; Sanma-men/Sanmamen; Niboshi ramen; Tokushima ramen; Asahikawa ramen; Hakodate ramen; Kamo nanban; Nishin soba; Sansai soba; Miso nikomi udon; Oroshi soba; Tororo soba; Ankake udon; Ankake spaghetti; Togakushi soba; Shinshu soba; Nyumen; Fujinomiya yakisoba; Kagoshima ramen; Kumamoto ramen; Reimen; Yaki ramen; Muroran curry ramen; Jaja men/Jajamen; Houtou; Goma soba; Chikara udon; Karaage ramen; Gomoku ramen; Tenzaru; Saimin
+4 Toyama black ramen/Black ramen; Nagasaki sara udon; Sano ramen; Shirakawa ramen; Yonezawa ramen; Miyazaki karamen; Goto udon; Kasu udon
 `,
   ),
   defineQuestion(
@@ -201,6 +209,9 @@ export const asian = [
 4 Xian mian/Fuzhou mian xian
 5 Mianyang rice noodles
 5 Dunhuang yellow noodles
+1 Beef noodles/Beef noodle soup/Braised beef noodles; Fried noodles; Chilli oil noodles; Egg noodles; Wonton noodle soup; Sesame noodles; Singapore noodles/Singapore fried noodles
+2 Ants climbing a tree/Mayi shang shu; Tomato egg noodles; Peanut noodles; Taiwanese beef noodle soup; Hainan rice noodles/Hainan fen; Rice noodles/Mifen; Beef brisket noodles; Fish ball noodles; Ho fun/Hor fun; Cart noodles; Shrimp roe noodles; Shaanxi noodles; Spicy noodles; Soup noodles; Uyghur noodles; Hunan rice noodles/Hunan mifen; Lamb noodles; Pulled noodles; Char kway teow; Sour and spicy noodles; Oyster vermicelli; Pork noodles; Duck noodles
+3 Zhenjiang pot cover noodles/Guo gai mian; Xinjiang rice noodles/Xinjiang mifen; Chaozhou kway teow; Tuo tuo mian; Changde rice noodles/Changde mifen; Sichuan beef noodles; Liangfen/Liang fen/Mung bean jelly noodles; Three delicacies noodles; Lanzhou; Rice vermicelli; Lao you mian/Laoyou noodles/Laoyoufen; Wuxi noodles; Kaifeng noodles; Tianshui noodles/Tian shui mian/Sweet water noodles; Zha cai rousi mian/Zha cai noodles; Neijiang beef noodles; Buckwheat noodles; Putian lor mee/Lor mee; Baked cold noodles/Kao leng mian; Sanxian noodles; Yuntun mian; Pig intestine noodles/Feichang mian; Feichang fen
 `,
   ),
   defineQuestion(
@@ -264,7 +275,6 @@ export const asian = [
 4 Sel roti
 4 Singhara puri
 4 Dal puri/Dalpuri
-4 Bhaturu
 4 Ghee roti
 4 Babru
 4 Mangalore buns/Banana buns
@@ -276,6 +286,10 @@ export const asian = [
 5 Chakuli pitha
 5 Pitha
 5 Ladi pav
+1 Peshwari naan; Cheese naan; Butter naan; Poppadom/Papadum/Papad/Poppadum; Keema naan
+2 Paneer paratha; Gobi paratha; Methi paratha; Tandoori naan; Butter roti; Idli; Aloo kulcha; Amritsari kulcha; Paneer kulcha; Chilli naan/Chili garlic naan; Methi thepla; Mooli paratha; Egg paratha; Wheat roti; Onion kulcha; Plain naan; Kashmiri naan; Dal paratha; Khameeri
+3 Besan roti; Mughlai paratha; Sattu paratha; Chawal ki roti; Kothu parotta; Warqi paratha; Ceylon parotta; Padar bhakri; Bharwan paratha; Nachni roti; Sada roti; Methi puri; Jolada rotti; Ulta tawa paratha; Rajgira roti/Rajgira paratha; Rawa dosa
+4 Tandoori paratha; Baida roti; Taar roti; Katlama; Chur chur naan; Doodh bhakri; Kulith roti
 `,
   ),
   defineQuestion(
@@ -345,6 +359,9 @@ export const asian = [
 5 Swan dumplings
 5 Bamboo pith
 5 Fish skin
+1 Dumplings; Prawn dumplings; Pork buns/Bao/Steamed buns/Bao buns; Pork dumplings; Egg custard tart; Prawn toast; Scallion pancake
+2 Prawn cheung fun; Fried squid/Salt and pepper squid; Crispy wontons/Fried wontons; Steamed ribs/Black bean ribs/Steamed spare ribs; Chive dumplings; Baked char siu bao/Baked pork buns; Glutinous rice chicken; Vegetable dumplings; Beef cheung fun; Prawn balls; Tofu skin roll; Malay cake/Ma lai gao/Sponge cake; Jellyfish salad; Siu yuk/Roast pork/Crispy pork; Roast duck; Red bean bun; Tofu pudding; Gai lan/Chinese broccoli; Curry fish balls; Scallop dumplings; Chicken bun; Fried tofu; Stuffed peppers; Stuffed aubergine/Stuffed eggplant; Coconut pudding; Steamed chicken; Osmanthus jelly; Squid tentacles; Xo carrot cake/XO turnip cake; Shrimp balls; Pan fried bun
+3 Yam cake; Garlic chive cake; Beancurd roll; Quail egg siu mai; Mushroom dumplings; Truffle dumplings; Lobster dumplings; Fried milk; Wife cake; Mantou/Fried mantou; Char siu puff; Pumpkin cake; Black truffle siu mai; Pandan cake; Thousand year egg/Century egg; Fried taro; Pig trotters; Pork floss bun; Chicken wings; Chinese sausage bun; Duck tongue; Lap cheong bao; Lotus paste bun; Crab roe dumplings
 `,
   ),
   defineQuestion(
@@ -439,6 +456,9 @@ export const asian = [
 5 Tortelli di zucca
 5 Kubbeh
 5 Klepe
+1 Shrimp dumpling/Prawn dumpling; Pork dumpling; Bao bun; Steamed dumpling; Fried dumpling; Apple dumpling; Chinese dumpling; Potato dumpling
+2 Cappelletti; Agnolotti; Bread dumpling; Dumplings; Knedliky/Knedlíky; Suet dumpling; Kimchi mandu; Crab rangoon; Uszka; Fun guo; Char siu bao; Chive dumpling; Zongzi; Boiled dumpling; Boiled wonton; Idli; Kibbeh; Sambusa; Vegetable dumpling; Semmelknödel; Liver dumpling/Leberknödel; Turkish manti; Bourekas; Banh bao
+3 Wu gok; Fried wonton; Bakpao; Mantou; Lukhmi; Kluski leniwe/Lazy dumplings; Gyeran mandu; Pyeonsu; Jau gok/Yau gok; Mantu; Akashiyaki; Takoyaki; Dombolo/Dumplings south african; Madombi; Sorrentino/Sorrentinos; Gujiya; Karanji; Kachori; Nokedli; Galuska; Souskluitjies; Tatar boraki; Ada; Shui jiao; Qingtuan; Sichuan chao shou/Chao shou/Red oil wontons; Bánh bèo; Szilvásgombóc/Szilvas gomboc/Plum dumpling
 `,
   ),
 ];
