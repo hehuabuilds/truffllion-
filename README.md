@@ -16,7 +16,7 @@ No account, database or API key is needed to play. Progress, streaks and stats l
 
 | Area | Where |
 | --- | --- |
-| Question bank: 84 questions, about 11,900 curated answers with aliases and tiers | `src/game/bank/*.ts` (server-only) |
+| Question bank: 96 questions, about 16,200 curated answers with aliases and tiers | `src/game/bank/*.ts` (server-only) |
 | Matching: accents, plurals, transliteration skeletons, typo tolerance (a correctly spelled food is never treated as a typo of a different one) | `src/game/match.ts` |
 | Daily selection: deterministic, rolls over at 00:00 UTC, least-recently-used rotation | `src/game/daily.ts`, `src/game/calendar.ts` |
 | Rarity: curated estimate, then smoothed observed frequency | `src/game/rarity.ts` |
@@ -37,7 +37,7 @@ Use `defineQuestion(id, prompt, example, answers, generic?)`. Each answer line i
 words players may add or leave out, such as `["soup"]`.
 
 Past digs and existing duels depend on the order of `BANK`, so only add questions at the very end
-(the bottom of `kitchen.ts`, or a new file listed last in `bank/index.ts`). Then add an entry to
+(the bottom of `asia.ts`, or a new file listed last in `bank/index.ts`). Then add an entry to
 `EPOCHS` in `src/game/daily.ts` with the new size and the first day that should use it, and run:
 
 ```bash

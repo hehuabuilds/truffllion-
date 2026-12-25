@@ -8,7 +8,7 @@ import { QUESTIONS_PER_DAY } from "./tiers";
  */
 const EPOCHS = [
   { from: 1, size: 20 },
-  { from: 10, size: 84 },
+  { from: 10, size: 96 },
 ];
 
 /**

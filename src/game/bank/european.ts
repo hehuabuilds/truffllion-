@@ -28,26 +28,12 @@ export const european = [
 2 Paccheri
 2 Orzo/Risoni
 2 Tortelloni
-2 Agnolotti
 2 Capellini/Angel hair
 2 Vermicelli
-2 Trofie
-2 Strozzapreti
-2 Pici
-2 Casarecce
-2 Cappelletti
-2 Mafalde/Reginette
 2 Ditalini
-2 Radiatori
-2 Campanelle/Gigli
 2 Tagliolini
-2 Garganelli
-2 Maltagliati
-2 Cavatelli
-2 Fregola/Fregula
 2 Pastina
 2 Cavatappi
-2 Mezze maniche
 3 Corzetti/Croxetti
 3 Busiate
 3 Mezzelune
@@ -91,10 +77,11 @@ export const european = [
 5 Foglie d'ulivo
 5 Strangolapreti
 1 Elbows; Alphabet pasta/Alphabetti
-2 Gemelli; Rotelle/Wagon wheels; Manicotti; Tortiglioni; Spaghettini; Acini di pepe; Egg noodles; Squid ink pasta; Cresta di gallo; Conchiglioni/Jumbo shells; Mezzi rigatoni; Bavette
+2 Manicotti; Spaghettini; Egg noodles; Squid ink pasta
 3 Perciatelli; Gramigna; Strascinati; Fettucce; Cascatelli; Candele; Quadrettini; Tubetti/Tubettini; Pennoni; Fagottini; Sagnette; Tagliarini; Zitoni; Ditali; Lumaconi; Farfalline; Trottole; Umbricelli/Ombricelli; Agnolotti del plin/Plin; Sacchettini/Sacchetti; Spaccatelle; Marille
 4 Cappellacci; Tacconi; Blecs; Gnudi; Torchio; Maccheroni alla chitarra; Occhi di lupo; Pansotti; Scarpinocc; Ciriole; Vermicelloni; Tortelli; Frascarelli
 5 Andarinos; Marubini; Mandilli de saea/Mandilli; Curzul; Minchiareddhi
+3 Trofie; Strozzapreti; Pici; Casarecce; Mafalde/Reginette; Radiatori; Campanelle/Gigli; Garganelli; Maltagliati; Cavatelli; Fregola/Fregula; Mezze maniche; Gemelli; Rotelle/Wagon wheels; Tortiglioni; Acini di pepe; Cresta di gallo; Mezzi rigatoni; Bavette; Conchiglioni/Jumbo shells; Agnolotti; Cappelletti
 `,
   ),
   defineQuestion(
@@ -113,32 +100,15 @@ export const european = [
 1 Raclette
 2 Munster
 2 Reblochon
-2 Cantal
 2 Mimolette
-2 Morbier
 2 Epoisses/Époisses
-2 Brillat-Savarin/Brillat Savarin
 2 Port Salut
 2 Saint Agur/St Agur
-2 Livarot
-2 Pont-l'Eveque/Pont l'Eveque
 2 Neufchatel/Neufchâtel
-2 Fourme d'Ambert
-2 Tomme de Savoie/Tomme
 2 Beaufort
-2 Ossau-Iraty/Ossau Iraty
-2 Saint-Nectaire/St Nectaire
-2 Cabecou
-2 Crottin de Chavignol/Crottin
-2 Valencay/Valençay
-2 Saint-Andre/St Andre
-2 Chaource
-2 Maroilles
-2 Banon
 2 Bleu d'Auvergne
 2 Vacherin
 2 Mont d'Or/Vacherin Mont d'Or
-2 Selles-sur-Cher
 3 Abondance
 3 Langres
 3 Boulette d'Avesnes
@@ -173,9 +143,10 @@ export const european = [
 5 Cathare
 5 Brebiou
 1 Blue cheese/Bleu; Babybel/Mini babybel
-2 Saint-Félicien/St Felicien; Délice de Bourgogne/Delice de Bourgogne; Petit Suisse; Boursault; Saint-Paulin/St Paulin; Sainte-Maure/Sainte Maure de Touraine/Saint Maure; Bleu de Bresse; Fromager d'Affinois; Chamois d'or; Le Roule/Roule; Caprice des Dieux
+2 Petit Suisse; Boursault
 3 Saint-Albray; Rouy; Persille de Tignes; Carré de l'Est/Carre de l'Est; Explorateur; Tomme de chèvre/Tomme de chevre; Bethmale; Fougerus; Perail/Pérail; Gour noir; Rigotte de Condrieu; Cancoillotte; Trappe d'Echourgnac; P'tit Basque/Petit Basque; Cure Nantais/Curé Nantais; Gratte-paille; Coeur de Neufchatel; Bûcheron/Bucheron/Buche; Tomme des Pyrenees; Faisselle
 4 Mâconnais/Maconnais; Charolais; Dauphin; Rollot; Murol; Trou du cru; Grataron; Tamié/Tamie; Venaco; Niolo; Clacbitou; Brie de Melun; Brie de Meaux; Fleur du maquis/Brin d'amour
+3 Cantal; Morbier; Brillat-Savarin/Brillat Savarin; Livarot; Pont-l'Eveque/Pont l'Eveque; Fourme d'Ambert; Tomme de Savoie/Tomme; Ossau-Iraty/Ossau Iraty; Saint-Nectaire/St Nectaire; Cabecou; Crottin de Chavignol/Crottin; Valencay/Valençay; Saint-Andre/St Andre; Chaource; Maroilles; Banon; Selles-sur-Cher; Saint-Félicien/St Felicien; Délice de Bourgogne/Delice de Bourgogne; Saint-Paulin/St Paulin; Sainte-Maure/Sainte Maure de Touraine/Saint Maure; Bleu de Bresse; Fromager d'Affinois; Chamois d'or; Le Roule/Roule; Caprice des Dieux
 `,
   ),
   defineQuestion(
@@ -201,23 +172,9 @@ export const european = [
 2 Ambrosia
 2 Envy
 2 Cameo
-2 Rome Beauty/Rome
-2 Northern Spy
-2 Gravenstein
-2 Egremont Russet/Russet
-2 Opal
 2 Cosmic Crisp
-2 Elstar
-2 Discovery
 2 Jonathan
-2 Winesap
-2 Spartan
 2 Pippin
-2 Lady apple/Api
-2 Kanzi
-2 Fiesta
-2 Macoun
-2 Paula Red
 3 Ashmead's Kernel/Ashmeads Kernel
 3 Worcester Pearmain
 3 Blenheim Orange
@@ -277,9 +234,9 @@ export const european = [
 5 Slack-ma-Girdle
 5 Hewes Virginia Crab
 1 Royal Gala; Crab apple/Crabapple
-2 Rockit; Smitten; SugarBee; Pacific Rose; Rubens; Worcester; James Grieve; Junami; Kiku; Pixie crunch; Autumn glory; Bravo; Snapdragon; RubyFrost; Evercrisp; Koru; Red prince; Ariane; Estivale
 3 Annurca; Boskoop/Belle de Boskoop; Antonovka; Fameuse/Snow apple; Lodi; Haralson; Honeygold; Jonamac; Earligold; Red Rome; Yellow transparent; York imperial/York; Rhode Island Greening; Tompkins King; Cornish gilliflower; Peasgood's Nonsuch/Peasgoods Nonsuch; Howgate wonder; Sunset; Scrumptious; Charles Ross; Grenadier; Stayman; Tolman sweet; Maiden's blush; Beauty of Bath; Lord Derby; Winston; Santana; Alkmene; Tsugaru; Sekai ichi; Ambri; Shizuka; Reverend W Wilks; Chestnut crab; Keswick codlin; Golden noble; Kidd's orange red
 4 Glockenapfel; Bloody Ploughman; Westfield seek-no-further/Westfield seek no further; Ananas reinette; Cat's head/Catshead; Flower of Kent/Newton's apple; Duchess of Oldenburg; Black Gilliflower/Sheepnose; Gragg; Limbertwig; Annie Elizabeth; Allington Pippin; Decio; Rubinette
+3 Rome Beauty/Rome; Northern Spy; Gravenstein; Egremont Russet/Russet; Opal; Elstar; Discovery; Winesap; Spartan; Lady apple/Api; Kanzi; Fiesta; Macoun; Paula Red; Rockit; Smitten; SugarBee; Pacific Rose; Rubens; Worcester; James Grieve; Junami; Kiku; Pixie crunch; Autumn glory; Bravo; Snapdragon; RubyFrost; Evercrisp; Koru; Red prince; Ariane; Estivale
 `,
   ),
   defineQuestion(
@@ -303,25 +260,10 @@ export const european = [
 2 Boudin
 2 Bologna/Baloney
 2 Liverwurst/Leberwurst
-2 Weisswurst/Weißwurst
 2 Currywurst
-2 Saucisson
-2 Toulouse sausage/Saucisse de Toulouse
 2 Lincolnshire
-2 Nduja/'Nduja
-2 Soppressata/Sopressata
-2 Cotechino
-2 Sobrasada
 2 Lap cheong/Lap cheung/Chinese sausage
-2 Longaniza
-2 Sucuk/Sujuk
-2 Cervelat
-2 Linguica/Linguiça
-2 Landjager/Landjäger
 2 Knackwurst/Knockwurst
-2 Cabanossi
-2 Loukaniko/Louganiko
-2 Thuringer/Thüringer
 2 Summer sausage
 2 Haggis
 3 Morcilla
@@ -358,7 +300,7 @@ export const european = [
 4 Lorne sausage/Square sausage
 4 Fleischkaese/Leberkäse/Leberkase
 4 Sanguinaccio
-4 Sai krok isan/Sai krok Isan
+4 Sai krok isan/Sai krok Isan/Isan sausage
 4 Naem
 4 Kaszanka
 4 Mustamakkara
@@ -373,9 +315,12 @@ export const european = [
 5 Rosette de Lyon
 5 Jésus de Morteau/Jesus de Morteau
 1 Pork sausage; Beef sausage; Chipolata; Vienna sausage/Vienna; Chicken sausage; Vegetarian sausage/Vegan sausage; Cocktail sausage
-2 Boerewurst/Boerewors; Saveloy; White pudding; Polish sausage; Hungarian sausage; Lamb sausage; Venison sausage; Turkey sausage; Sweet Italian sausage; Wurst; Genoa salami; Kransky; Half smoke; Texas hot link/Hot link/Hot links; Rookworst; Kolbász/Kolbasz; Cheese kransky; Devon
+2 White pudding; Polish sausage; Hungarian sausage; Lamb sausage; Venison sausage; Turkey sausage; Sweet Italian sausage; Wurst; Genoa salami
 3 Droewors; Kulen; Luganega; Makanek; Frikandel; Käsekrainer/Kasekrainer; Falukorv; Medisterpølse/Medisterpolse; Isterband; Potato sausage; Oxford sausage; Biroldo; Berliner wurst; Debrecener/Debreziner; Nürnberger rostbratwurst; Mititei/Mici; Kupati; Doktorskaya; Crépinette/Crepinette; Diot/Diots; Chicken apple sausage; Gloucester sausage; Vietnamese sausage/Cha lua; Andouillette; Potatiskorv; Extrawurst
 4 Mumbar; Osban; Kazy; Goan sausage; Hog's pudding; Braunschweiger; Grützwurst/Grutzwurst; Ahle wurst; Metka
+2 Taiwanese sausage
+3 Weisswurst/Weißwurst; Saucisson; Toulouse sausage/Saucisse de Toulouse; Nduja/'Nduja; Soppressata/Sopressata; Cotechino; Sobrasada; Longaniza; Sucuk/Sujuk; Cervelat; Linguica/Linguiça; Landjager/Landjäger; Cabanossi; Loukaniko/Louganiko; Thuringer/Thüringer; Boerewurst/Boerewors; Saveloy; Kransky; Half smoke; Texas hot link/Hot link/Hot links; Rookworst; Kolbász/Kolbasz; Cheese kransky; Devon; Nem chua; Embutido; Chorizo de Cebu; Vigan longganisa; Arabiki; Goan chorizo; Glutinous rice sausage; Naqaniq; Liver lap cheong/Yun cheong/Duck liver sausage
+4 Urutan; Mum; Gyuma; Cha que; Nem nuong
 `,
   ),
   defineQuestion(
@@ -386,13 +331,9 @@ export const european = [
 1 Black pudding/Blood pudding/Blood sausage
 2 Morcilla
 2 Boudin noir
-2 Blutwurst
 2 Blood tofu/Pig blood cake/Pig's blood curd/Duck blood tofu
 2 Haggis
 2 Coq au vin
-2 Dinuguan
-2 Sanguinaccio/Sanguinaccio dolce
-2 Jugged hare
 3 Tiet canh/Tiết canh
 3 Sundae/Soondae
 3 Czernina/Duck blood soup
@@ -420,9 +361,10 @@ export const european = [
 4 Pig's blood and chive soup
 4 Sangre encebollada
 4 Sorpotel
-2 Ti-Hoeh-Koe/Taiwanese pig blood cake; Mao xue wang/Maoxuewang; Blood curd; Boat noodles
+2 Blood curd
 3 Nam tok; Bun bo hue; Ye xue; Yukgaejang; Seonjiguk/Seonji-guk/Haejangguk; Duck blood and vermicelli soup/Duck blood vermicelli; Fritada de sangre; Moronga; Prieta/Prietas; Papas de sarrabulho/Sarrabulho; Cabidela/Arroz de cabidela; Galinha a cabidela; Laap dip/Raw larb; Betamax
 4 Mutura; Sarapatel; Yaguarlocro; Saksang; Blodklub; Slátur/Slatur/Blóðmör/Blodmor; Paltbröd; Verilettu; Blutzungenwurst/Zungenwurst; Melas zomos/Spartan black broth/Black broth; Lawar; Gyuma; Schwarzsauer; Migliaccio; Ñachi/Nachi; Beuling
+3 Sanguinaccio/Sanguinaccio dolce; Jugged hare; Ti-Hoeh-Koe/Taiwanese pig blood cake; Mao xue wang/Maoxuewang; Boat noodles; Dinuguan; Blutwurst
 `,
   ),
   defineQuestion(
@@ -442,28 +384,17 @@ export const european = [
 1 Chives
 2 Tarragon
 2 Bay leaf/Bay/Bay laurel
-2 Marjoram
 2 Lemongrass
 2 Lavender
-2 Chervil
 2 Fennel
 2 Lemon balm
 2 Curry leaf
-2 Sorrel
-2 Savory
-2 Lovage
-2 Borage
 2 Thai basil
 2 Spearmint
 2 Peppermint
 2 Watercress
 2 Rocket/Arugula
-2 Kaffir lime leaf/Makrut lime leaf
-2 Fenugreek/Methi
-2 Epazote
-2 Shiso/Perilla
 2 Pandan
-2 Mitsuba
 3 Hyssop
 3 Rue
 3 Culantro/Recao
@@ -516,9 +447,10 @@ export const european = [
 5 Tejpat
 5 Sweet flag
 1 Garlic chives; Italian seasoning/Mixed herbs/Herbes de provence
-2 Garden mint; Flat leaf parsley/Curly parsley; Chicory; Nasturtium; Curry plant; Bay leaves
+2 Garden mint; Flat leaf parsley/Curly parsley; Bay leaves
 3 Mexican oregano; Lemon basil; Chocolate mint; Apple mint; Comfrey; Meadowsweet; Horehound; Feverfew; St John's wort; Boldo; Lemon myrtle; Betel leaf/Cha plu; Garlic mustard; Greek oregano; Caraway thyme; Pineapple sage; Purple basil; Myrtle; Hops; Cinnamon basil; Clary sage; Bronze fennel; Greek basil; Fines herbes; Huacatay/Black mint
 4 Calamint/Nepitella; Quillquiña/Papaloquelite; Vap ca; Cuban oregano/Indian borage; Bush basil; Lemon savory
+3 Marjoram; Chervil; Sorrel; Savory; Lovage; Borage; Epazote; Shiso/Perilla; Mitsuba; Nasturtium; Curry plant; Chicory; Fenugreek/Methi; Kaffir lime leaf/Makrut lime leaf
 `,
   ),
 ];

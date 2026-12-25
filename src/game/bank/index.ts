@@ -6,6 +6,7 @@ import { produce } from "./produce";
 import { baking } from "./baking";
 import { drinks } from "./drinks";
 import { kitchen } from "./kitchen";
+import { asia } from "./asia";
 import type { BankQuestion } from "./types";
 
 export type { BankQuestion, BankAnswer, CuratedTier } from "./types";
@@ -17,6 +18,7 @@ export type { BankQuestion, BankAnswer, CuratedTier } from "./types";
 export const BANK: BankQuestion[] = [
   ...european, ...asian, ...global, // the original 20
   ...cuisines, ...produce, ...baking, ...drinks, ...kitchen,
+  ...asia,
 ];
 
 const byId = new Map(BANK.map((q) => [q.id, q]));

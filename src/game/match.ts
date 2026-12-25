@@ -39,9 +39,16 @@ function singularWord(w: string): string {
   return w;
 }
 
+/** Asian food words with several everyday romanisations. */
+const SPELLINGS: Record<string, string> = {
+  siew: "siu", kuih: "kueh", kue: "kueh", mie: "mee",
+  doufu: "tofu", dofu: "tofu", taufu: "tofu", tauhu: "tofu", tahu: "tofu",
+  tiao: "teow", tiaw: "teow", kuey: "kway", koay: "kway", kuay: "kway", nasik: "nasi", sambel: "sambal",
+};
+
 /** Phonetic-ish skeleton that folds common romanisation/spelling differences. */
 export function skeleton(norm: string): string {
-  const words = norm.split(" ").map(singularWord);
+  const words = norm.split(" ").map((w) => SPELLINGS[w] ?? singularWord(w));
   let s = words.join("");
   s = s
     .replace(/ph/g, "f")

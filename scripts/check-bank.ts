@@ -4,7 +4,7 @@ import { questionsForDay } from "../src/game/daily";
 import { matchAnswer, normalize, skeleton } from "../src/game/match";
 
 /** Different foods whose names only look alike. */
-const DISTINCT = new Set(["Mantu", "Banh can", "Arrack", "Cou cou"]);
+const DISTINCT = new Set(["Mantu", "Banh can", "Arak", "Arrack", "Cou cou"]);
 
 const problems: string[] = [];
 const warnings: string[] = [];
