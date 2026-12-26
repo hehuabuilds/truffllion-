@@ -193,23 +193,34 @@ export async function standings(id: string, round: number, playerId: string): Pr
     .sort((a, b) => b.depth - a.depth || b.gained - a.gained || a.name.localeCompare(b.name));
 }
 
+/** What sharedWith needs, fetched at once so it can load while the answer is being judged. */
+export async function roundSoFar(id: string, round: number) {
+  const store = duelStore();
+  const [row, plays, live] = await Promise.all([store.get(id), store.plays(id), liveFinds(id, round)]);
+  return { row, plays, live };
+}
+
 /**
  * Names of the other players who gave `canon` in `round`: those who finished the duel,
  * and those digging right now. Lets a player hear the jinx the moment it happens.
  */
-export async function sharedWith(id: string, round: number, canon: string, playerId: string | null): Promise<string[]> {
-  const store = duelStore();
-  const row = await store.get(id);
+export async function sharedWith(
+  id: string,
+  round: number,
+  canon: string,
+  playerId: string | null,
+  { row, plays: allPlays, live }: Awaited<ReturnType<typeof roundSoFar>>,
+): Promise<string[]> {
   if (!row || round < 0 || round >= row.rounds) return [];
   const k = canon.toLowerCase();
   const names = new Map<string, string>(); // playerId -> name
-  const plays = (await store.plays(id)).filter((p) => p.playerId !== playerId);
+  const plays = allPlays.filter((p) => p.playerId !== playerId);
   if (plays.length) {
     const res = await scoreAll(`${id}~${playerId ?? ""}`, row.seed, row.rounds, plays);
     const hit = res.rounds[round].answers.find((a) => a.canon.toLowerCase() === k);
     for (const i of hit?.by ?? []) names.set(plays[i].playerId, plays[i].name);
   }
-  for (const f of await liveFinds(id, round)) if (f.playerId !== playerId && f.canon === k) names.set(f.playerId, f.name);
+  for (const f of live) if (f.playerId !== playerId && f.canon === k) names.set(f.playerId, f.name);
   return [...names.values()];
 }
 
