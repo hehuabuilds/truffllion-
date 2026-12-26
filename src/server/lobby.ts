@@ -18,6 +18,23 @@ export function startOf(rows: LobbyRow[]): number | null {
   return rows.find((r) => r.kind === "start")?.at ?? null;
 }
 
+export function nextOf(rows: LobbyRow[]): string | null {
+  return rows.find((r) => r.kind === "next")?.name ?? null;
+}
+
+/** Someone other than `playerId` who is waiting in this lobby, the host if possible. */
+export function waitingIn(rows: LobbyRow[], playerId: string | null): string | null {
+  const fresh = rows.filter((r) => (r.kind === "here" || r.kind === "host") && r.playerId !== playerId && Date.now() - r.at < HOST_AWAY_MS);
+  const hostId = rows.find((r) => r.kind === "host")?.playerId;
+  return (fresh.find((r) => r.playerId === hostId) ?? fresh[0])?.name ?? null;
+}
+
+/** Everyone who was in the lobby when the duel started, or jumped in later. */
+export function diggers(rows: LobbyRow[]): LobbyRow[] {
+  const startAt = startOf(rows);
+  return startAt === null ? [] : rows.filter((r) => r.kind === "here" && r.at >= startAt - DUEL_COUNTDOWN_MS - PRESENT_MS);
+}
+
 type Visit = { playerId: string; name: string; ready: boolean; start: boolean };
 
 /** Records that a player is here (and ready, or starting the duel) and returns the lobby as they should see it. */
@@ -50,7 +67,7 @@ export async function visitLobby(id: string, v: Visit): Promise<Omit<DuelLobby, 
     store.touch(id, visit),
     !v.ready && before.some((r) => r.kind === "ready" && r.playerId === v.playerId) ? store.unready(id, v.playerId) : null,
   ]);
-  if (v.start && canStart && startAt === null) startAt = await store.start(id, Date.now() + DUEL_COUNTDOWN_MS);
+  if (v.start && canStart && startAt === null) startAt = (await store.settle(id, "start", Date.now() + DUEL_COUNTDOWN_MS)).at;
 
   const avatars = lobbyAvatars(rows);
   const shown = here.filter((r) => present.includes(r) || r.playerId === hostId);

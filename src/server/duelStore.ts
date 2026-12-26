@@ -30,29 +30,30 @@ export interface LiveFind {
 
 /**
  * Who is in a duel's lobby. Kept in duel_live beside the finds, as rows with round -1:
- * "here" and "ready" are refreshed while true, "host" marks the creator, and the single
- * "start" row's time is when round 1 begins.
+ * "here" and "ready" are refreshed while true, and "host" marks the creator. Two kinds
+ * belong to the duel, not a player: "start", whose time is when round 1 begins, and
+ * "next", whose name is the id of the rematch.
  */
 export interface LobbyRow {
   playerId: string;
   name: string;
-  kind: "here" | "ready" | "host" | "start";
+  kind: "here" | "ready" | "host" | "start" | "next";
   at: number;
 }
 const LOBBY_ROUND = -1;
-const NOBODY = "*"; // owns the start row; never a valid player id
+const NOBODY = "*"; // owns the start and next rows; never a valid player id
 
 interface Store {
   lobby(id: string): Promise<LobbyRow[]>;
   /** Adds or refreshes lobby rows. */
   touch(id: string, rows: LobbyRow[]): Promise<void>;
   unready(id: string, playerId: string): Promise<void>;
-  /** Sets the start time if there isn't one yet; returns the one that counts. */
-  start(id: string, at: number): Promise<number>;
+  /** Sets the start time or the rematch if there isn't one yet; returns the one that counts. */
+  settle(id: string, kind: "start" | "next", at: number, name?: string): Promise<LobbyRow>;
   /** Records a live find (ignores repeats). */
   addLive(id: string, f: LiveFind): Promise<void>;
-  /** Live finds for one round. */
-  live(id: string, round: number): Promise<LiveFind[]>;
+  /** Live finds for one round, or for every round so far. */
+  live(id: string, round?: number): Promise<LiveFind[]>;
   create(row: DuelRow): Promise<void>;
   get(id: string): Promise<DuelRow | null>;
   plays(id: string): Promise<DuelPlay[]>;
@@ -78,11 +79,13 @@ const mem: Store = {
     const d = g.__duels?.get(id);
     if (d) d.lobby = d.lobby?.filter((x) => !(x.playerId === playerId && x.kind === "ready"));
   },
-  async start(id, at) {
-    const set = (await this.lobby(id)).find((r) => r.kind === "start");
-    if (set) return set.at;
-    await this.touch(id, [{ playerId: NOBODY, name: "", kind: "start", at }]);
-    return at;
+  async settle(id, kind, at, name = "") {
+    const d = g.__duels?.get(id);
+    const set = d?.lobby?.find((r) => r.kind === kind);
+    if (set) return set;
+    const row: LobbyRow = { playerId: NOBODY, name, kind, at };
+    if (d) (d.lobby ??= []).push(row);
+    return row;
   },
   async addLive(id, f) {
     const d = g.__duels?.get(id);
@@ -91,7 +94,7 @@ const mem: Store = {
     if (!live.some((x) => x.playerId === f.playerId && x.round === f.round && x.canon === f.canon)) live.push(f);
   },
   async live(id, round) {
-    return (g.__duels?.get(id)?.live ?? []).filter((x) => x.round === round);
+    return (g.__duels?.get(id)?.live ?? []).filter((x) => round === undefined || x.round === round);
   },
   async create(row) {
     (g.__duels ??= new Map()).set(row.id, { row, plays: [] });
@@ -138,17 +141,17 @@ const db: Store = {
     );
     if (!r.ok) throw new Error(`unready ${r.status}`);
   },
-  async start(id, at) {
-    // the first start wins, so two quick clicks can't give players different clocks
+  async settle(id, kind, at, name = "") {
+    // the first one wins, so two quick clicks can't give players different clocks or rematches
     const r = await sb("duel_live?on_conflict=duel_id,player_id,round,canon", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-      body: JSON.stringify(lobbyRow(id, { playerId: NOBODY, name: "", kind: "start", at })),
+      body: JSON.stringify(lobbyRow(id, { playerId: NOBODY, name, kind, at })),
     });
-    if (!r.ok) throw new Error(`startDuel ${r.status}`);
-    const set = (await this.lobby(id)).find((x) => x.kind === "start");
-    if (!set) throw new Error("startDuel: no start row");
-    return set.at;
+    if (!r.ok) throw new Error(`settle ${kind} ${r.status}`);
+    const set = (await this.lobby(id)).find((x) => x.kind === kind);
+    if (!set) throw new Error(`settle: no ${kind} row`);
+    return set;
   },
   async addLive(id, f) {
     const r = await sb("duel_live?on_conflict=duel_id,player_id,round,canon", {
@@ -159,7 +162,7 @@ const db: Store = {
     if (!r.ok) throw new Error(`addLive ${r.status}`);
   },
   async live(id, round) {
-    const r = await sb(`duel_live?duel_id=eq.${encodeURIComponent(id)}&round=eq.${round}&select=player_id,name,round,canon`);
+    const r = await sb(`duel_live?duel_id=eq.${encodeURIComponent(id)}&round=${round === undefined ? "gte.0" : `eq.${round}`}&select=player_id,name,round,canon`);
     if (!r.ok) throw new Error(`live ${r.status}`);
     const rows = (await r.json()) as { player_id: string; name: string; round: number; canon: string }[];
     return rows.map((x) => ({ playerId: x.player_id, name: x.name, round: x.round, canon: x.canon }));

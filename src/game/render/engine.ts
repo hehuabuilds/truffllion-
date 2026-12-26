@@ -190,6 +190,18 @@ export class Engine {
     this.onDepth?.(m);
   }
 
+  /** Drop whatever is going on and put the pig back on fresh grass, ready for another dig. */
+  restart() {
+    this.timers = [];
+    this.motion = null;
+    this.walk = null;
+    this.item = null;
+    this.busy = false;
+    this.setMode("home");
+    this.setDepthInstant(0, []);
+    this.onLayer?.(0);
+  }
+
   snapCamera() {
     this.cam = this.camTarget();
   }

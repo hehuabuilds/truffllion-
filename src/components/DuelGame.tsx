@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { sound } from "@/game/audio";
 import {
   DUEL_DEFAULT_ROUNDS, DUEL_DEFAULT_SECONDS, DUEL_MAX_ANSWERS, DUEL_MAX_PLAYERS, DUEL_ROUND_OPTIONS, DUEL_SECONDS_OPTIONS,
-  duelMoment, pickAvatar, type DuelInfo, type DuelLobby, type DuelResult, type DuelStage,
+  duelMoment, pickAvatar, type DuelAnswer, type DuelInfo, type DuelLobby, type DuelResult, type DuelScore, type DuelStage,
 } from "@/game/duel";
 import { Engine, type Sfx } from "@/game/render/engine";
 import { loadPrefs, playerId, savePrefs } from "@/game/storage";
@@ -22,6 +22,7 @@ interface Find {
   tier: Tier;
   meters: number; // after splitting with friends who gave it too
   full: number;
+  dug: number; // how far the pig went for it; a later jinx lowers `meters` but not this
   shared: string[]; // friends who already gave this word
 }
 
@@ -106,12 +107,14 @@ export default function DuelGame() {
   const [busy, setBusy] = useState(false);
   const [startAt, setStartAt] = useState<number | null>(null); // server time when round 1 begins
   const [nextIn, setNextIn] = useState(0);
+  const [scores, setScores] = useState<{ round: number; list: DuelScore[] } | null>(null);
   const [input, setInput] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState(0);
   const [pop, setPop] = useState<{ key: number; tier: Tier; canon: string; meters: number; jinx: boolean } | null>(null);
   const [depth, setDepth] = useState(0);
   const [result, setResult] = useState<DuelResult | null>(null);
+  const [rival, setRival] = useState<string | null>(null); // who is waiting for you in the rematch
 
   const setPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -180,6 +183,7 @@ export default function DuelGame() {
         setStage(d.stage);
         if (d.result) {
           setResult(d.result);
+          setRival(d.rematch);
           setPhase("board");
         } else if (d.full) {
           setError(`This duel already has ${DUEL_MAX_PLAYERS} pigs. Start your own!`);
@@ -213,7 +217,9 @@ export default function DuelGame() {
     try {
       const d = await call<DuelInfo>(`/api/duel/${duelId}`, { playerId: playerId(), name: name.trim(), answers });
       setResult(d.result);
+      setRival(d.rematch);
       setJoined(d.players);
+      setNote(null);
       engineRef.current?.setMode("end");
       setPhase("board");
     } catch (e) {
@@ -238,7 +244,7 @@ export default function DuelGame() {
   /** Everything from the countdown to the board follows one start time, the same for every player. */
   const startClock = useCallback(
     (id: string, at: number, total: number) => {
-      const kept = loadFinds(id, at, total);
+      const kept = loadFinds(id, at, total)?.map((r) => r.map((f) => ({ ...f, dug: f.meters }))) ?? null;
       foundRef.current = kept ?? Array.from({ length: total }, () => []);
       setFound(foundRef.current);
       setShareOpen(false);
@@ -390,6 +396,47 @@ export default function DuelGame() {
     setBusy(false);
   };
 
+  /** The same group and settings with new prompts: back to a lobby, where everyone readies up again. */
+  const rematch = async () => {
+    if (!duelId || busy) return;
+    sound.unlock();
+    sound.setEnabled(soundOn);
+    sound.play("click");
+    setBusy(true);
+    setNote(null);
+    try {
+      const d = await call<DuelInfo>(`/api/duel/${duelId}/rematch`, { player: playerId(), name: name.trim() });
+      readyRef.current = false;
+      clock.current = { offset: 0, trip: Infinity };
+      const l = await visit(d.id);
+      window.history.replaceState(null, "", `/duel/${d.id}`);
+      // clear everything the last duel left behind
+      pending.current = [];
+      foundRef.current = [];
+      roundRef.current = 0;
+      digChain.current = Promise.resolve();
+      engineRef.current?.restart();
+      setReady(false);
+      setStartAt(null);
+      setFound([]);
+      setRound(0);
+      setPop(null);
+      setScores(null);
+      setResult(null);
+      setRival(null);
+      setJoined(d.players);
+      setSeed(d.seed);
+      setRounds(d.rounds);
+      setSeconds(d.seconds);
+      setPrompts(d.prompts);
+      setDuelId(d.id);
+      enter(d.id, l, d.rounds);
+    } catch (e) {
+      setNote((e as Error).message); // still on the board: they can try again
+    }
+    setBusy(false);
+  };
+
   const buzz = useCallback((msg: string) => {
     sound.play("buzz");
     setFlashKey((k) => k + 1);
@@ -440,6 +487,28 @@ export default function DuelGame() {
     return () => window.clearInterval(id);
   }, [phase, duelId, round, buzz, startAt]);
 
+  // the server's first reply can take longer than a whole break, so wake it up during round 1
+  useEffect(() => {
+    if (phase === "round" && round === 0 && duelId) void call(`/api/duel/${duelId}/scores?round=0&player=${playerId()}`).catch(() => {});
+  }, [phase, duelId, round]);
+
+  // in the break, everyone's scores; asked again for words still being judged when time ran out
+  useEffect(() => {
+    if (phase !== "between" || !duelId) return;
+    let stopped = false;
+    const poll = () => {
+      call<{ scores: DuelScore[] }>(`/api/duel/${duelId}/scores?round=${round}&player=${playerId()}`)
+        .then((d) => !stopped && setScores({ round, list: d.scores }))
+        .catch(() => {});
+    };
+    poll();
+    const id = window.setInterval(poll, 1500);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+  }, [phase, duelId, round]);
+
   const submit = () => {
     const text = input.trim();
     if (!text || phaseRef.current !== "round") return;
@@ -466,7 +535,7 @@ export default function DuelGame() {
           return;
         }
         const shared = j.shared ?? [];
-        const find: Find = { raw: text, canon: j.canon!, tier: j.tier, meters: j.meters, full: j.full ?? j.meters, shared };
+        const find: Find = { raw: text, canon: j.canon!, tier: j.tier, meters: j.meters, full: j.full ?? j.meters, dug: j.meters, shared };
         const next = foundRef.current.map((x, i) => (i === r ? [...x, find] : x));
         foundRef.current = next;
         setFound(next);
@@ -492,27 +561,44 @@ export default function DuelGame() {
     if (on) window.setTimeout(() => sound.play("click"), 30);
   };
 
-  // while on the board, pick up friends who finish after you (at once if you dug together)
+  // while on the board, pick up friends who finish after you (at once if you dug together) or want a rematch
   const waiting = (result?.players.length ?? 0) < (lobby?.players.length ?? 0);
   useEffect(() => {
     if (phase !== "board" || !duelId) return;
+    let stopped = false;
     const id = window.setInterval(() => {
       if (document.hidden) return;
       call<DuelInfo>(`/api/duel/${duelId}?player=${playerId()}`)
         .then((d) => {
+          if (stopped) return;
           if (d.result) setResult(d.result);
           setJoined(d.players);
+          setRival(d.rematch);
         })
         .catch(() => {});
-    }, waiting ? 2000 : 12000);
-    return () => window.clearInterval(id);
+    }, waiting ? 2000 : 3000);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
   }, [phase, duelId, waiting]);
+
+  useEffect(() => {
+    if (phase === "board" && rival) sound.play("snort");
+  }, [phase, rival]);
 
   /* ------------------------------ view ------------------------------- */
 
   const roundFinds = found[round] ?? [];
   const roundMeters = roundFinds.reduce((s, f) => s + f.meters, 0);
   const playing = phase === "round" || phase === "between";
+  // metres lost to jinxes after the pig had already dug them
+  const lost = found.flat().reduce((s, f) => s + f.dug - f.meters, 0);
+  // your own score is known at once; friends' arrive a moment later
+  const known = scores?.round === round && scores.list.some((s) => s.you) ? scores.list : null;
+  const standings: DuelScore[] = known ?? [
+    { name: name.trim() || "You", avatar: pickAvatar(me, []), depth: found.flat().reduce((s, f) => s + f.meters, 0), gained: roundMeters, you: true },
+  ];
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#0e0b14] select-none">
@@ -539,7 +625,7 @@ export default function DuelGame() {
           {playing && (
             <div className="text-right">
               <div className="font-pixel text-[15px] sm:text-[20px] text-[#f6e7c8] px-shadow tabular-nums">
-                {depth.toLocaleString("en-US")}
+                {Math.max(0, depth - lost).toLocaleString("en-US")}
                 <span className="text-[10px] sm:text-[12px] ml-1">m</span>
               </div>
               <div className="font-pixel text-[7px] sm:text-[8px] text-[#d9c9a3] px-shadow mt-1">
@@ -566,9 +652,11 @@ export default function DuelGame() {
         <Centered>
           <p className="font-body text-[18px] text-[#f6e7c8]">{error || "Something went wrong."}</p>
           <div className="mt-4 flex justify-center gap-2">
-            <Link className="px-btn" href="/duel">
+            {/* a full load: the address may already be /duel, where a Link would do nothing */}
+            {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+            <button className="px-btn" onClick={() => window.location.assign("/duel")}>
               NEW DUEL
-            </Link>
+            </button>
             <Link className="px-btn px-btn-dark" href="/">
               MENU
             </Link>
@@ -758,13 +846,29 @@ export default function DuelGame() {
       )}
 
       {phase === "between" && (
-        <div className="absolute inset-x-0 z-30 flex flex-col items-center gap-3 px-4" style={{ bottom: mobile ? "5dvh" : "7dvh" }}>
-          <div className="anim-pop font-pixel text-[12px] sm:text-[15px] text-[#fff6dc] px-shadow-lg">
-            {roundMeters > 0 ? `ROUND ${round + 1}: +${roundMeters}m` : `ROUND ${round + 1}: NOTHING FOUND`}
-          </div>
-          <div className="font-pixel text-[10px] sm:text-[12px] text-[#f0c95a] px-shadow-lg tabular-nums" role="timer">
-            {round + 1 < rounds ? `NEXT ROUND IN ${nextIn}` : "THAT'S THE LAST ROUND!"}
-          </div>
+        <div className={`absolute inset-x-0 z-30 flex justify-center px-3 ${mobile ? "top-[68px]" : "bottom-6"}`}>
+          <section className="px-panel anim-pop w-full max-w-[560px] max-h-[46dvh] overflow-y-auto p-4 sm:p-5" aria-label={`Scores after round ${round + 1}`}>
+            <div className="flex items-center justify-between gap-3 font-pixel text-[9px] sm:text-[11px]">
+              <span className="text-[#fff6dc]">
+                AFTER ROUND {round + 1}/{rounds}
+              </span>
+              <span className="text-[#f0c95a] tabular-nums" role="timer">
+                {round + 1 < rounds ? `NEXT ROUND IN ${nextIn}` : "THAT'S THE LAST ROUND!"}
+              </span>
+            </div>
+            <Truffles
+              pigs={standings.map((p, i) => ({
+                key: i,
+                name: p.name,
+                avatar: p.avatar,
+                depth: p.depth,
+                rank: known ? 1 + standings.filter((o) => o.depth > p.depth).length : undefined,
+                status: `+${p.gained.toLocaleString("en-US")}m`,
+                good: p.gained > 0,
+              }))}
+              you={standings.findIndex((p) => p.you)}
+            />
+          </section>
         </div>
       )}
 
@@ -773,7 +877,15 @@ export default function DuelGame() {
       )}
 
       {phase === "board" && result && (
-        <DuelBoard result={result} mobile={mobile} onInvite={() => setShareOpen(true)} />
+        <DuelBoard
+          result={result}
+          mobile={mobile}
+          rival={rival}
+          busy={busy}
+          note={note}
+          onRematch={() => void rematch()}
+          onInvite={() => setShareOpen(true)}
+        />
       )}
 
       {shareOpen && duelId && (
@@ -960,6 +1072,36 @@ function Lobby(props: {
   );
 }
 
+/** One player's finds for a round, as a column on the board. */
+function Answers(props: { title: string; mine?: boolean; answers: DuelAnswer[] }) {
+  const total = props.answers.reduce((s, a) => s + a.each, 0);
+  return (
+    <section className="min-w-0 bg-[#1e1311] px-2 py-2">
+      <h4 className="flex items-baseline justify-between gap-2 font-pixel text-[8px]" style={{ color: props.mine ? "#f0c95a" : "#d9c9a3" }}>
+        <span className="truncate">{props.title}</span>
+        <span className="shrink-0 tabular-nums">{total > 0 ? `+${total.toLocaleString("en-US")}` : ""}</span>
+      </h4>
+      {props.answers.length === 0 ? (
+        <div className="mt-2 font-pixel text-[7px] text-[#8a7d72]">NOTHING FOUND</div>
+      ) : (
+        <ul className="mt-1 flex flex-col gap-[3px]">
+          {props.answers.map((a) => (
+            <li key={a.canon} className="flex items-baseline justify-between gap-2 font-body text-[14px] leading-tight">
+              <span
+                className={`min-w-0 break-words ${a.by.length > 1 ? "line-through decoration-[#ff4a3a] decoration-2" : ""}`}
+                style={{ color: a.by.length > 1 ? "#8a7d72" : TIERS[a.tier].color }}
+              >
+                {a.canon}
+              </span>
+              <span className="shrink-0 font-pixel text-[7px] text-[#b8a48a]">+{a.each}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Pop-up with the duel link in a box and a copy button. */
 function ShareModal(props: { link: string; mobile: boolean; onClose: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
@@ -1005,13 +1147,25 @@ function ShareModal(props: { link: string; mobile: boolean; onClose: () => void 
   );
 }
 
-function DuelBoard(props: { result: DuelResult; mobile: boolean; onInvite: () => void }) {
+function DuelBoard(props: {
+  result: DuelResult;
+  mobile: boolean;
+  rival: string | null;
+  busy: boolean;
+  note: string | null;
+  onRematch: () => void;
+  onInvite: () => void;
+}) {
   const { players, rounds, you } = props.result;
   const order = players.map((p, i) => ({ ...p, i })).sort((a, b) => b.depth - a.depth);
   const lead = order[0];
   const tie = order.length > 1 && order[1].depth === lead.depth;
   const alone = players.length === 1;
-  const label = (i: number) => (i === you ? "YOU" : players[i].name);
+  // your answers on the left, one friend's on the right: the deepest, unless you pick another
+  const left = you ?? lead.i;
+  const friends = order.filter((p) => p.i !== left);
+  const [picked, setPicked] = useState<number | null>(null);
+  const friend = friends.find((f) => f.i === picked) ?? friends[0];
   const title = alone ? "WAITING FOR FRIENDS…" : tie ? "DEAD HEAT AT THE TOP!" : lead.i === you ? "YOU DUG DEEPEST!" : `${lead.name.toUpperCase()} DUG DEEPEST!`;
 
   return (
@@ -1032,49 +1186,53 @@ function DuelBoard(props: { result: DuelResult; mobile: boolean; onInvite: () =>
       <Truffles pigs={order.map((p, rank) => ({ key: p.i, name: p.name, avatar: p.avatar, depth: p.depth, rank: rank + 1 }))} you={you} />
 
       <div className="mt-4 flex flex-col gap-2">
-        <button className="px-btn w-full" onClick={props.onInvite}>
-          INVITE FRIENDS
+        <div className="font-pixel text-[8px] sm:text-[9px] leading-[14px] text-[#f0c95a] empty:hidden" aria-live="polite">
+          {props.note ?? (props.rival ? `${props.rival.toUpperCase()} WANTS A REMATCH!` : "")}
+        </div>
+        <button className="px-btn w-full" onClick={props.onRematch} disabled={props.busy}>
+          {props.rival ? "JOIN REMATCH" : "REMATCH"}
         </button>
         <div className="flex gap-2">
-          <Link className="px-btn px-btn-dark flex-1 text-center" href="/duel">
-            NEW DUEL
-          </Link>
+          <button className="px-btn px-btn-dark flex-1" onClick={props.onInvite}>
+            INVITE
+          </button>
           <Link className="px-btn px-btn-dark flex-1 text-center" href="/">
             MENU
           </Link>
         </div>
       </div>
 
+      {friends.length > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-[6px]" role="group" aria-label="Compare with">
+          <span className="font-pixel text-[8px] text-[#d9c9a3] mr-1">COMPARE WITH</span>
+          {friends.map((f) => (
+            <button
+              key={f.i}
+              type="button"
+              aria-pressed={f.i === friend?.i}
+              className={`px-btn px-btn-sm ${f.i === friend?.i ? "" : "px-btn-dark"}`}
+              onClick={() => {
+                sound.play("click");
+                setPicked(f.i);
+              }}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <ol className="mt-4 flex flex-col gap-3">
         {rounds.map((r, ri) => (
           <li key={ri} className="border-t-4 border-[#1a100e] pt-2">
             <div className="font-body text-[16px] text-[#f6e7c8]">{r.prompt}</div>
-            {r.answers.length === 0 && <div className="font-pixel text-[7px] text-[#5e4a42] mt-1">NOBODY FOUND ANYTHING</div>}
-            <ul className="mt-1 flex flex-col gap-[3px]">
-              {r.answers.map((a) => {
-                const mine = you !== null && a.by.includes(you);
-                return (
-                  <li key={a.canon} className="flex items-baseline gap-2 font-body text-[14px]" style={{ opacity: you === null || mine || alone ? 1 : 0.7 }}>
-                    <span
-                      className={`shrink-0 ${a.by.length > 1 ? "line-through decoration-[#ff4a3a] decoration-2" : ""}`}
-                      style={{ color: a.by.length > 1 ? "#8a7d72" : TIERS[a.tier].color }}
-                    >
-                      {a.canon}
-                    </span>
-                    <span className="flex-1 truncate text-[13px] text-[#8a7d72]">{a.by.map(label).join(", ")}</span>
-                    <span className="shrink-0 font-pixel text-[7px] text-[#b8a48a]">
-                      {a.by.length > 1 ? `${a.full}/${a.by.length} = ` : ""}+{a.each}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className={`mt-2 grid gap-3 ${friend ? "grid-cols-2" : ""}`}>
+              <Answers title="YOU" mine answers={r.answers.filter((a) => a.by.includes(left))} />
+              {friend && <Answers title={friend.name.toUpperCase()} answers={r.answers.filter((a) => a.by.includes(friend.i))} />}
+            </div>
           </li>
         ))}
       </ol>
-      <p className="mt-3 font-pixel text-[7px] leading-[12px] text-[#8a7d72]">
-        ANSWERS FOUND BY SEVERAL PIGS ARE SPLIT BETWEEN THEM. THIS BOARD UPDATES AS FRIENDS FINISH.
-      </p>
     </SidePanel>
   );
 }

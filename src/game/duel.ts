@@ -85,6 +85,15 @@ export interface DuelResult {
   /** The requesting player's index, if they have played. */
   you: number | null;
 }
+/** One player in the scores shown after each round. */
+export interface DuelScore {
+  name: string;
+  avatar: number;
+  /** Metres so far, and from the round that just ended. */
+  depth: number;
+  gained: number;
+  you: boolean;
+}
 /** What GET /api/duel/:id returns. */
 export interface DuelInfo {
   id: string;
@@ -99,4 +108,6 @@ export interface DuelInfo {
   stage: DuelStage;
   /** Present only once the requester has played: everyone's answers. */
   result: DuelResult | null;
+  /** Name of a player waiting in the rematch, for those who have played this one. */
+  rematch: string | null;
 }

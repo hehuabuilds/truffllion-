@@ -8,7 +8,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** A duel's prompts and who has played. Everyone's answers only once you've played too. */
 export async function GET(request: NextRequest, ctx: Ctx) {
-  if (rateLimited(request, 60)) return bad("Slow down, little pig.", 429);
+  // polled every few seconds from the board, by a whole party that can share one address
+  if (rateLimited(request, 600, "duel")) return bad("Slow down, little pig.", 429);
   if (!duelsAvailable()) return bad("Duels aren't set up on this server.", 503);
   const { id } = await ctx.params;
   if (!validId(id)) return bad("No such duel.", 404);
