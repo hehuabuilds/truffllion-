@@ -92,7 +92,8 @@ export function DepthCurve({ data, depth }: { data: DistributionData; depth: num
     ctx.fillRect(yx - 1, yt - 2, 3, 3);
   }, [w, data, xmax, tick, youX]);
 
-  const pct = Math.round(data.better * 100);
+  // nobody is deeper than everyone: never round up to 100 or down to 0
+  const pct = Math.min(99, Math.max(1, Math.round(data.better * 100)));
   const labels: number[] = [];
   for (let m = 0; m <= xmax; m += tick) labels.push(m);
 
@@ -102,7 +103,7 @@ export function DepthCurve({ data, depth }: { data: DistributionData; depth: num
         <canvas ref={canvasRef} className="pixelated block" style={{ width: w * PX, height: H * PX }} aria-hidden="true" />
         <div className="relative h-[14px] mt-[3px]" aria-hidden="true">
           {labels.map((m) =>
-            Math.abs(m / xmax - youX) < 0.09 ? null : (
+            Math.abs(m / xmax - youX) < (m === xmax ? 0.16 : 0.09) ? null : (
               <span
                 key={m}
                 className="absolute font-pixel text-[8px] text-[#8a7d72]"

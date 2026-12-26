@@ -97,3 +97,10 @@ export async function playDepths(day: number, limit = 20000): Promise<number[]> 
   if (!res.ok) throw new Error(`playDepths ${res.status}`);
   return ((await res.json()) as { depth: number }[]).map((r) => r.depth);
 }
+
+/** The tiers found in the latest plays from `fromDay` on, to calibrate the estimated curve. */
+export async function recentTiers(fromDay: number, limit = 1000): Promise<number[][]> {
+  const res = await sb(`plays?day=gte.${fromDay}&select=tiers&order=created_at.desc&limit=${limit}`);
+  if (!res.ok) throw new Error(`recentTiers ${res.status}`);
+  return ((await res.json()) as { tiers: number[] }[]).map((r) => r.tiers);
+}

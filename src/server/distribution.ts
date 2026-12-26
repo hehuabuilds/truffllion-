@@ -1,14 +1,29 @@
+import { BANK, type BankQuestion } from "@/game/bank";
 import { questionsForDay } from "@/game/daily";
-import { QUESTIONS_PER_DAY, TIERS } from "@/game/tiers";
-import { playDepths, supabaseConfigured } from "./supabase";
+import { QUESTIONS_PER_DAY, TIERS, type Tier } from "@/game/tiers";
+import { playDepths, recentTiers, supabaseConfigured } from "./supabase";
 
 /** Depth histogram resolution. Every tier's metres is a multiple of 10. */
 export const STEP = 10;
+const DEEPEST = (QUESTIONS_PER_DAY * TIERS[5].meters) / STEP;
+/** Plays needed today before the curve is drawn from them alone. */
 const MIN_OBSERVED = 50;
-/** Assumed share of players who find nothing before time runs out. */
-const MISS_RATE = 0.12;
-/** Most players any rarer tier can hold, per question (index = tier). */
-const TIER_CAP = [0, 0, 0.2, 0.07, 0.02, 0.005];
+/**
+ * How a typical digger's answers split across tiers (index = tier, 0 = a miss). This is a
+ * guess, and counts as PRIOR_ANSWERS answers; every recorded play then pulls it to the truth.
+ */
+const TYPICAL_MIX = [0.12, 0.5, 0.2, 0.13, 0.04, 0.01];
+const PRIOR_ANSWERS = 20 * QUESTIONS_PER_DAY;
+/** First day scored with the current tiers; earlier plays would skew the mix. */
+const MIX_FROM_DAY = 10;
+/** Diggers differ: [skill, share of players]. Skill s multiplies the odds of tier t by e^(s*t). */
+const SKILLS = [
+  [-0.8, 0.07],
+  [-0.4, 0.24],
+  [0, 0.38],
+  [0.4, 0.24],
+  [0.8, 0.07],
+];
 
 export interface Distribution {
   basis: "observed" | "estimated";
@@ -18,35 +33,53 @@ export interface Distribution {
   mass: number[];
 }
 
+const tierCounts = (q: BankQuestion) => {
+  const n = [0, 0, 0, 0, 0, 0];
+  for (const a of q.answers) n[a.tier]++;
+  return n;
+};
+const bankAverage = BANK.map(tierCounts)
+  .reduce((s, n) => s.map((x, t) => x + n[t]))
+  .map((x) => x / BANK.length);
+
 /**
- * Estimated: a typical digger picks each answer in proportion to its curated
- * share, so each question gives a tier mix; the 7 questions convolve exactly.
+ * Estimated: each question starts from the typical mix, leaning towards the tiers it has
+ * more answers in than usual. For each skill level the 7 questions convolve exactly, and
+ * the curve is the blend of all skill levels.
  */
-const estimated = new Map<number, Distribution>();
-function estimate(day: number): Distribution {
-  const hit = estimated.get(day);
-  if (hit) return hit;
-  let mass = [1];
-  for (const q of questionsForDay(day)) {
-    const w = [0, 0, 0, 0, 0, 0];
-    for (const a of q.answers) w[a.tier] += TIERS[a.tier].share;
-    // real answers are Zipf-like: the long tails hold far fewer players than
-    // their per-answer estimates add up to, so cap each rarer tier's mass
-    for (let t = 2; t <= 5; t++) w[t] = Math.min(w[t], TIER_CAP[t]);
-    const sum = w.reduce((s, x) => s + x, 0) || 1;
-    const p = w.map((x) => (x / sum) * (1 - MISS_RATE));
-    p[0] += MISS_RATE;
-    const next = new Array(mass.length + 45).fill(0);
-    mass.forEach((m, i) => {
-      if (!m) return;
-      p.forEach((pt, t) => {
-        if (pt) next[i + TIERS[t as 0].meters / STEP] += m * pt;
-      });
-    });
-    mass = next;
+export function estimate(day: number, seen: number[] = []): Distribution {
+  const mix = TYPICAL_MIX.map((p, t) => p * PRIOR_ANSWERS + (seen[t] ?? 0));
+  const questions = questionsForDay(day).map((q) => {
+    const n = tierCounts(q);
+    return mix.map((p, t) => (t === 0 ? p : p * Math.sqrt(n[t] / bankAverage[t])));
+  });
+  const total = new Array(DEEPEST + 1).fill(0);
+  for (const [skill, players] of SKILLS) {
+    let mass = [1];
+    for (const q of questions) {
+      const w = q.map((x, t) => x * Math.exp(skill * t));
+      const sum = w.reduce((s, x) => s + x, 0);
+      const next = new Array(mass.length + TIERS[5].meters / STEP).fill(0);
+      mass.forEach((m, i) => w.forEach((x, t) => (next[i + TIERS[t as Tier].meters / STEP] += (m * x) / sum)));
+      mass = next;
+    }
+    mass.forEach((m, i) => (total[i] += m * players));
   }
-  const d: Distribution = { basis: "estimated", mass };
-  estimated.set(day, d);
+  return { basis: "estimated", mass: total };
+}
+
+/** Answers per tier across recent plays. Cached 5 min. */
+let mixCache: { at: number; d: Promise<number[]> } | null = null;
+function seenTiers(): Promise<number[]> {
+  if (mixCache && Date.now() - mixCache.at < 300_000) return mixCache.d;
+  const d = recentTiers(MIX_FROM_DAY)
+    .then((plays) => {
+      const n = [0, 0, 0, 0, 0, 0];
+      for (const t of plays.flat()) if (t in n) n[t]++;
+      return n;
+    })
+    .catch(() => []);
+  mixCache = { at: Date.now(), d };
   return d;
 }
 
@@ -57,7 +90,7 @@ function observe(day: number): Promise<Distribution | null> {
   const d = playDepths(day)
     .then((depths) => {
       if (depths.length < MIN_OBSERVED) return null;
-      const mass = new Array(Math.ceil((QUESTIONS_PER_DAY * TIERS[5].meters) / STEP) + 1).fill(0);
+      const mass = new Array(DEEPEST + 1).fill(0);
       for (const x of depths) mass[Math.min(mass.length - 1, Math.max(0, Math.round(x / STEP)))] += 1 / depths.length;
       return { basis: "observed", n: depths.length, mass } as Distribution;
     })
@@ -70,6 +103,7 @@ export async function distributionFor(day: number): Promise<Distribution> {
   if (supabaseConfigured()) {
     const o = await observe(day);
     if (o) return o;
+    return estimate(day, await seenTiers());
   }
   return estimate(day);
 }
