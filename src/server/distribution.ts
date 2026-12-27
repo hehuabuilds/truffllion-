@@ -12,10 +12,10 @@ const MIN_OBSERVED = 50;
  * How a typical digger's answers split across tiers (index = tier, 0 = a miss). This is a
  * guess, and counts as PRIOR_ANSWERS answers; every recorded play then pulls it to the truth.
  */
-const TYPICAL_MIX = [0.12, 0.5, 0.2, 0.13, 0.04, 0.01];
+const TYPICAL_MIX = [0.12, 0.4, 0.28, 0.14, 0.05, 0.01];
 const PRIOR_ANSWERS = 20 * QUESTIONS_PER_DAY;
 /** First day scored with the current tiers; earlier plays would skew the mix. */
-const MIX_FROM_DAY = 10;
+const MIX_FROM_DAY = 12;
 /** Diggers differ: [skill, share of players]. Skill s multiplies the odds of tier t by e^(s*t). */
 const SKILLS = [
   [-0.8, 0.07],
@@ -33,24 +33,25 @@ export interface Distribution {
   mass: number[];
 }
 
-const tierCounts = (q: BankQuestion) => {
+/** Share of a question's answers in each tier. */
+const tierShares = (q: BankQuestion) => {
   const n = [0, 0, 0, 0, 0, 0];
-  for (const a of q.answers) n[a.tier]++;
+  for (const a of q.answers) n[a.tier] += 1 / q.answers.length;
   return n;
 };
-const bankAverage = BANK.map(tierCounts)
+const bankAverage = BANK.map(tierShares)
   .reduce((s, n) => s.map((x, t) => x + n[t]))
   .map((x) => x / BANK.length);
 
 /**
  * Estimated: each question starts from the typical mix, leaning towards the tiers it has
- * more answers in than usual. For each skill level the 7 questions convolve exactly, and
+ * a bigger share of its answers in than usual. For each skill level the 7 questions convolve exactly, and
  * the curve is the blend of all skill levels.
  */
 export function estimate(day: number, seen: number[] = []): Distribution {
   const mix = TYPICAL_MIX.map((p, t) => p * PRIOR_ANSWERS + (seen[t] ?? 0));
   const questions = questionsForDay(day).map((q) => {
-    const n = tierCounts(q);
+    const n = tierShares(q);
     return mix.map((p, t) => (t === 0 ? p : p * Math.sqrt(n[t] / bankAverage[t])));
   });
   const total = new Array(DEEPEST + 1).fill(0);

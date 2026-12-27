@@ -6,6 +6,9 @@
  */
 import { BANK } from "./bank";
 import type { BankAnswer, BankQuestion } from "./bank/types";
+import { normalize, singularWord, skeleton } from "./words";
+
+export { normalize, skeleton };
 
 const GENERIC = new Set([
   "pasta", "cheese", "fromage", "mushroom", "mushrooms", "apple", "apples", "noodle", "noodles",
@@ -13,61 +16,38 @@ const GENERIC = new Set([
   "spice", "pepper", "chili", "chilli", "chile", "dessert", "variety", "type", "dish", "the",
 ]);
 
-export function normalize(input: string): string {
-  return input
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ß/g, "ss")
-    .replace(/[æ]/g, "ae")
-    .replace(/[œ]/g, "oe")
-    .replace(/[ø]/g, "o")
-    .replace(/[ł]/g, "l")
-    .replace(/[đ]/g, "d")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/['’‘`´]/g, "")
-    .replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
-}
+/** Describing words: "grilled halibut" is halibut, "homemade gyoza" is gyoza. */
+const STYLES = new Set([
+  "homemade", "fresh", "classic", "traditional", "authentic", "spicy", "crispy", "crunchy", "creamy", "grilled",
+  "roast", "roasted", "fried", "baked", "steamed", "boiled", "stewed", "braised", "toasted", "smoked", "dried",
+  "salted", "seasoned", "marinated", "raw", "cooked", "sliced", "chopped", "frozen", "mini", "baby", "small",
+  "large", "big", "giant", "plain", "organic", "wild", "stuffed",
+]);
 
-function singularWord(w: string): string {
-  if (w.length <= 3) return w;
-  if (w.endsWith("ies") && w.length > 4) return w.slice(0, -3) + "y";
-  if (/(ches|shes|xes|sses|oes)$/.test(w)) return w.slice(0, -2);
-  if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us")) return w.slice(0, -1);
-  return w;
-}
+/** What a dish is made with: "lamb casserole" is a casserole. */
+const FILLINGS = new Set([
+  "chicken", "beef", "pork", "lamb", "mutton", "goat", "turkey", "duck", "fish", "salmon", "tuna", "prawn", "shrimp",
+  "crab", "seafood", "bacon", "ham", "cheese", "cheesy", "egg", "mushroom", "potato", "vegetable", "veg", "veggie",
+  "vegetarian", "vegan", "tofu", "bean",
+]);
 
-/** Asian food words with several everyday romanisations. */
-const SPELLINGS: Record<string, string> = {
-  siew: "siu", kuih: "kueh", kue: "kueh", mie: "mee",
-  doufu: "tofu", dofu: "tofu", taufu: "tofu", tauhu: "tofu", tahu: "tofu",
-  tiao: "teow", tiaw: "teow", kuey: "kway", koay: "kway", kuay: "kway", nasik: "nasi", sambel: "sambal",
-};
+/** Whose organ it is: "ox heart" is heart. */
+const ANIMALS = new Set([
+  "chicken", "beef", "pork", "lamb", "mutton", "goat", "turkey", "duck", "goose", "fish", "cod", "pig", "cow", "ox",
+  "bull", "calf", "calve", "veal", "sheep", "deer", "venison", "rabbit", "monkey", "animal",
+]);
 
-/** Phonetic-ish skeleton that folds common romanisation/spelling differences. */
-export function skeleton(norm: string): string {
-  const words = norm.split(" ").map((w) => SPELLINGS[w] ?? singularWord(w));
-  let s = words.join("");
-  s = s
-    .replace(/ph/g, "f")
-    .replace(/gh/g, "g")
-    .replace(/wh/g, "w")
-    .replace(/ck/g, "k")
-    .replace(/qu/g, "kw")
-    .replace(/q/g, "k")
-    .replace(/c(?=[aou]|$)/g, "k")
-    .replace(/x/g, "ks")
-    .replace(/y/g, "i")
-    .replace(/ee/g, "i")
-    .replace(/oo/g, "u")
-    .replace(/ou/g, "u")
-    .replace(/w(?=[aeiou])/g, "u")
-    .replace(/h(?![aeiou])/g, "")
-    .replace(/(.)\1+/g, "$1");
-  return s;
-}
+/** Questions about ingredients or drinks, where "chicken X" is not a kind of X. Newer ones say so with `dishes: false`. */
+const NOT_DISHES = new Set([
+  "pasta", "french-cheese", "apple", "herb", "mushroom", "tropical-fruit", "edible-flower", "spice", "chili",
+  "cocktail", "tea", "coffee", "beer-style", "spirit", "wine-grape", "root-veg", "legume", "nut-seed", "citrus",
+  "berry", "leafy-green", "fish", "shellfish", "beef-cut", "squash", "pizza-topping", "ice-cream", "sauce",
+  "cooking-method", "kitchen-tool", "grain", "cooking-fat", "tomato", "chocolate-bar", "breakfast-cereal",
+  "bubble-tea", "asian-condiment", "sushi", "hotpot", "asian-fruit-veg", "cake", "cookie", "blood-dish",
+  "leaf-wrapped", "fermented", "named-after-person",
+]);
+
+const isDishes = (q: BankQuestion) => q.dishes ?? !NOT_DISHES.has(q.id);
 
 function variants(norm: string, extra: readonly string[] = []): string[] {
   const isExtra = (w: string) => extra.includes(singularWord(w));
@@ -118,13 +98,21 @@ function tolerance(len: number): number {
 
 interface IndexEntry {
   key: string;
+  /** First letter as typed. */
+  first: string;
+  words: string[];
+}
+
+interface AnswerEntry extends IndexEntry {
   answer: BankAnswer;
 }
+
+const wordsOf = (norm: string) => norm.split(" ").map(skeleton);
 
 interface QuestionIndex {
   exact: Map<string, BankAnswer>;
   skel: Map<string, BankAnswer>;
-  entries: IndexEntry[];
+  entries: AnswerEntry[];
 }
 
 const cache = new WeakMap<BankQuestion, QuestionIndex>();
@@ -138,18 +126,19 @@ function indexFor(q: BankQuestion): QuestionIndex {
   let idx = cache.get(q);
   if (idx) return idx;
   idx = { exact: new Map(), skel: new Map(), entries: [] };
-  for (const ans of q.answers) {
-    for (const name of ans.names) {
-      for (const v of variants(normalize(name), q.generic)) {
-        idx.exact.set(v, better(idx.exact.get(v), ans));
-        const sk = skeleton(v);
-        if (sk.length >= 2) {
-          idx.skel.set(sk, better(idx.skel.get(sk), ans));
-          idx.entries.push({ key: sk, answer: ans });
-        }
-      }
-    }
-  }
+  const add = (v: string, ans: BankAnswer, full: boolean) => {
+    const sk = skeleton(v);
+    // an answer's own name beats a shortening of another: "salad" is not "pasta salad"
+    if (full || !fullNames.has(v)) idx!.exact.set(v, better(idx!.exact.get(v), ans));
+    if (sk.length < 2) return;
+    if (full || !fullNames.has(sk)) idx!.skel.set(sk, better(idx!.skel.get(sk), ans));
+    idx!.entries.push({ key: sk, first: v[0], words: wordsOf(v), answer: ans });
+  };
+  const fullNames = new Set<string>();
+  const named = q.answers.flatMap((ans) => ans.names.map((name) => ({ ans, norm: normalize(name) })));
+  for (const { norm } of named) fullNames.add(norm).add(skeleton(norm));
+  for (const { ans, norm } of named)
+    for (const v of variants(norm, q.generic)) add(v, ans, v === norm);
   cache.set(q, idx);
   return idx;
 }
@@ -186,6 +175,54 @@ function isAnotherFood(norm: string, answer: BankAnswer): boolean {
   return !known.some((a) => a.names.some((n) => target.has(normalize(n))));
 }
 
+/** The input without leading describing words, longest first: "spicy lamb curry" → "lamb curry", "curry". */
+function plainer(q: BankQuestion, norm: string): string[] {
+  const words = norm.split(" ");
+  const out: string[] = [];
+  for (let i = 0; i < words.length - 1; i++) {
+    const w = singularWord(words[i]);
+    const skip =
+      STYLES.has(w) || (q.id === "offal" ? ANIMALS.has(w) : isDishes(q) && FILLINGS.has(w));
+    if (!skip) break;
+    out.push(words.slice(i + 1).join(" "));
+  }
+  return out;
+}
+
+/** The easy answer inside a longer name. Never a rare one: extra words can't be a way to dig deeper. */
+function withoutExtras(where: "before" | "either", norm: string, idx: QuestionIndex): BankAnswer | null {
+  const words = norm.split(" ");
+  const parts = words.slice(1).map((_, i) => words.slice(i + 1).join(" "));
+  if (where === "either") parts.push(...words.slice(1).map((_, i) => words.slice(0, words.length - 1 - i).join(" ")));
+  for (const part of parts) {
+    const hit = idx.exact.get(part) ?? idx.skel.get(skeleton(part));
+    if (hit && hit.tier <= 2) return hit;
+  }
+  return null;
+}
+
+/**
+ * Whether two names could be the same thing misspelled. Word by word where they line up, so "fish sausage" is not
+ * a typo of "beef sausage", and people rarely get the first letter wrong: "batfish" is not "catfish".
+ */
+function plausibleTypo(a: IndexEntry, b: IndexEntry, d: number): boolean {
+  if (a.first !== b.first && (d > 1 || a.key.length < 8)) return false;
+  if (a.words.length === 1 || a.words.length !== b.words.length) return true;
+  return a.words.every((w, i) => {
+    const size = Math.max(w.length, b.words[i].length);
+    const max = size <= 4 ? 1 : size <= 7 ? 2 : 3;
+    return levenshtein(w, b.words[i], max) <= max;
+  });
+}
+
+const COLOURS = new Set(["red", "green", "yellow", "orange", "purple", "white", "pink", "black", "brown", "blue"]);
+
+/** "Green orange" for a red, white or pink food: only the bank's own names may mention another colour. */
+function wrongColour(q: BankQuestion, norm: string): boolean {
+  const asked = q.id.replace(/-food$/, "");
+  return COLOURS.has(asked) && norm.split(" ").some((w) => COLOURS.has(w) && w !== asked);
+}
+
 export interface MatchResult {
   answer: BankAnswer;
   how: "exact" | "skeleton" | "fuzzy";
@@ -194,6 +231,7 @@ export interface MatchResult {
 export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
   const norm = normalize(raw);
   if (norm.replace(/ /g, "").length < 2) return null;
+  if (q.rule && !q.rule(norm)) return null;
   const idx = indexFor(q);
   const vs = variants(norm, q.generic);
 
@@ -205,6 +243,24 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
     const hit = idx.skel.get(skeleton(v));
     if (hit) return { answer: hit, how: "skeleton" };
   }
+  // A described version of an answer. For ingredients the whole name must not be a food of its own
+  // ("fried rice" is not a grain).
+  if (isDishes(q) || foodsNamed(norm).length === 0) {
+    for (const p of plainer(q, norm)) {
+      for (const v of variants(p, q.generic)) {
+        const hit = idx.exact.get(v) ?? idx.skel.get(skeleton(v));
+        if (hit) return { answer: hit, how: "skeleton" };
+      }
+    }
+  }
+  // Another name for an answer that the bank gives under some other question: "coca cola" is Coke.
+  if (q.borrows && !wrongColour(q, norm)) {
+    for (const food of foodsNamed(norm)) {
+      // through the food's main name only, as its other names can stray from each other
+      const hit = idx.exact.get(normalize(food.canon));
+      if (hit) return { answer: hit, how: "skeleton" };
+    }
+  }
   // Fuzzy: unique best within tolerance. Ambiguous ties are rejected.
   let best: BankAnswer | null = null;
   let bestD = Infinity;
@@ -213,9 +269,10 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
     const sk = skeleton(v);
     const tol = tolerance(sk.length);
     if (tol === 0) continue;
+    const typed = { key: sk, first: v[0], words: wordsOf(v) };
     for (const e of idx.entries) {
       const d = levenshtein(sk, e.key, Math.min(tol, tolerance(e.key.length)));
-      if (d > Math.min(tol, tolerance(e.key.length))) continue;
+      if (d > Math.min(tol, tolerance(e.key.length)) || !plausibleTypo(typed, e, d)) continue;
       if (d < bestD) {
         bestD = d;
         best = e.answer;
@@ -226,5 +283,7 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
     }
   }
   if (best && !tie && !isAnotherFood(norm, best)) return { answer: best, how: "fuzzy" };
+  const obvious = q.extra && withoutExtras(q.extra, norm, idx);
+  if (obvious) return { answer: obvious, how: "skeleton" };
   return null;
 }

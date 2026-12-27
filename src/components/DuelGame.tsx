@@ -8,7 +8,7 @@ import {
   duelMoment, pickAvatar, type DuelAnswer, type DuelInfo, type DuelLobby, type DuelResult, type DuelScore, type DuelStage,
 } from "@/game/duel";
 import { Engine, type Sfx } from "@/game/render/engine";
-import { loadPrefs, playerId, savePrefs } from "@/game/storage";
+import { loadPrefs, playerId, rememberPrompts, savePrefs, seenPrompts } from "@/game/storage";
 import { TIERS, type Tier } from "@/game/tiers";
 import { LINK_ICON, PigAvatar } from "./avatars";
 import { Modal, PixelIcon, SPEAKER_OFF, SPEAKER_ON, TRUFFLE } from "./pixel";
@@ -375,7 +375,7 @@ export default function DuelGame() {
     try {
       if (!duelId) {
         // a brand-new duel gets its own link the moment it's created; offer it over the lobby
-        const d = await call<DuelInfo>("/api/duel/new", { rounds, seconds, player: playerId(), name: name.trim() });
+        const d = await call<DuelInfo>("/api/duel/new", { rounds, seconds, player: playerId(), name: name.trim(), seen: seenPrompts() });
         setSeed(d.seed);
         setRounds(d.rounds);
         setSeconds(d.seconds);
@@ -405,7 +405,7 @@ export default function DuelGame() {
     setBusy(true);
     setNote(null);
     try {
-      const d = await call<DuelInfo>(`/api/duel/${duelId}/rematch`, { player: playerId(), name: name.trim() });
+      const d = await call<DuelInfo>(`/api/duel/${duelId}/rematch`, { player: playerId(), name: name.trim(), seen: seenPrompts() });
       readyRef.current = false;
       clock.current = { offset: 0, trip: Infinity };
       const l = await visit(d.id);
@@ -592,6 +592,9 @@ export default function DuelGame() {
   const roundFinds = found[round] ?? [];
   const roundMeters = roundFinds.reduce((s, f) => s + f.meters, 0);
   const playing = phase === "round" || phase === "between";
+  useEffect(() => {
+    if (playing) rememberPrompts(prompts);
+  }, [playing, prompts]);
   // metres lost to jinxes after the pig had already dug them
   const lost = found.flat().reduce((s, f) => s + f.dug - f.meters, 0);
   // your own score is known at once; friends' arrive a moment later
@@ -634,6 +637,7 @@ export default function DuelGame() {
             </div>
           )}
           <button
+            onMouseDown={(e) => e.preventDefault()} // keep the cursor in the answer box, or the next space would unmute
             onClick={toggleSound}
             className="pointer-events-auto px-btn px-btn-dark px-btn-icon"
             aria-label={soundOn ? "Mute sound" : "Unmute sound"}

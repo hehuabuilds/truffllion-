@@ -145,7 +145,7 @@ class Sound {
     }
   }
 
-  /** Low drone + occasional drips; deeper layers get darker, more mysterious beds. */
+  /** Low drone; deeper layers get darker, more mysterious beds. */
   setAmbience(layer: number) {
     this.ambientLayer = layer;
     const { ctx, master, noiseBuf } = this;
@@ -174,13 +174,9 @@ class Sound {
     dg.gain.value = layer >= 4 ? 0.35 : 0.2;
     drone.connect(dg).connect(g);
     drone.start();
-    const drips = window.setInterval(() => {
-      if (Math.random() < 0.35 && this.enabled) this.tone(1400 + Math.random() * 900, 0.09, "sine", 0.025, 0, 700);
-    }, 1400);
     this.ambience = {
       stop: () => {
         g.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
-        window.clearInterval(drips);
         setTimeout(() => {
           src.stop();
           drone.stop();

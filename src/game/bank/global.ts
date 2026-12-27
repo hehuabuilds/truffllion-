@@ -7,18 +7,13 @@ export const global = [
     "Shiitake",
     `
 1 Button mushroom/White mushroom/Champignon/Agaricus bisporus
-1 Portobello/Portabella/Portobella
-1 Shiitake/Shitake
+1 Portobello/Portabella/Portobella/Portobellini
+1 Shiitake/Shitake/Chinese mushroom
 1 Oyster mushroom/Oyster
-1 Chanterelle/Girolle
-1 Porcini/Cep/Penny bun/King bolete/Boletus edulis
-1 Morel
-1 Enoki/Enokitake
-1 Cremini/Crimini/Chestnut mushroom/Baby bella
 1 Truffle/Black truffle/White truffle
-2 King oyster/King trumpet/Eryngii
+2 Chanterelle/Girolle; Porcini/Cep/Penny bun/King bolete/Boletus edulis; Morel; Enoki/Enokitake; Cremini/Crimini/Chestnut mushroom/Baby bella; Brown mushroom; Wild mushroom; King oyster/King trumpet/Eryngii/Royal trumpet
 2 Shimeji/Beech mushroom/Bunashimeji
-2 Lion's mane/Lions mane/Hericium
+2 Lion's mane/Lions mane/Hericium/Monkey head
 2 Wood ear/Tree ear/Jelly ear/Black fungus/Mu er/Kikurage/Cloud ear
 2 Straw mushroom/Paddy straw mushroom
 2 Field mushroom/Meadow mushroom
@@ -63,10 +58,13 @@ export const global = [
 5 Half-free morel
 5 Pecan truffle
 5 Oregon white truffle
-1 Mushroom/Mushrooms; Brown mushroom; Wild mushroom
+1 Mushroom/Mushrooms
 2 Trumpet mushroom; Reishi/Lingzhi; Brown beech; Flat mushroom; White beech; Swiss brown; Blue oyster; Cepes; Champignon de Paris
 3 Butter bolete; Milk cap; Aspen bolete; Chestnut bolete; Branched oyster; Deceiver; Velvet foot; Deer mushroom; Black morel; Tawny grisette; Honshimeji; Périgord truffle/Perigord truffle; Alba truffle; Sheathed woodtuft; Scaly hedgehog; Tiger sawgill; Trooping funnel; Suillus; Brick cap; Gypsy mushroom; Old man of the woods; Green cracking russula/Quilted green russula; Miller/The miller; Wood hedgehog; Bluefoot/Blue foot/Pied bleu; Black chanterelle
 3 Maitake/Hen of the woods; Puffball/Giant puffball; Hedgehog mushroom/Pied de mouton/Sweet tooth; Matsutake; Black trumpet/Horn of plenty/Trompette de la mort; Nameko; Pioppino/Black poplar mushroom; Shaggy ink cap/Shaggy mane/Lawyer's wig; Parasol mushroom/Parasol; Saffron milk cap; Huitlacoche/Corn smut/Cuitlacoche; Cauliflower mushroom/Sparassis; Honey fungus/Honey mushroom; Blewit/Wood blewit; Velvet shank; Caesar's mushroom/Amanita caesarea/Ovolo; Beefsteak fungus/Ox tongue; Slippery jack; Bay bolete; Birch bolete; Lobster mushroom; Wine cap/King stropharia; Turkey tail; Chaga; Pine mushroom; Mousseron; Pom pom; Elm oyster; Prince/The prince; Red pine mushroom; Snow fungus/Tremella/Silver ear/White fungus; Chicken of the woods/Sulphur shelf
+2 Porcino
+3 Closed cup; Magic mushroom/Psilocybin
+4 Yellow oyster; Abalone mushroom; Tea tree mushroom
 `,
   ),
   defineQuestion(
@@ -75,15 +73,14 @@ export const global = [
     "Dolma",
     `
 1 Dolma/Dolmades/Dolmas/Stuffed vine leaves/Stuffed grape leaves/Yaprak sarma/Warak enab
-1 Tamale/Tamales
+1 Tamale/Tamales/Corn tamales
 1 Zongzi/Zong zi/Joong/Bakcang/Bakchang/Bachang
-1 Lo mai gai/Sticky rice in lotus leaf
 1 Cabbage rolls/Stuffed cabbage/Golabki/Gołąbki/Sarma
-2 Banh chung/Bánh chưng
+2 Lo mai gai/Sticky rice in lotus leaf/Sticky rice; Rice dumplings; Banana leaf rice/Banana leaf fish; Nasi lemak/Coconut rice; Banh chung/Bánh chưng
 2 Otak-otak/Otak otak
 2 Lemper
 2 Ketupat
-2 Ssam/Bossam/Ssambap
+2 Ssam/Bossam/Ssambap/Barbecue pork ssam/Korean lettuce wraps
 3 Lepet
 3 Arem-arem
 3 Botok
@@ -137,12 +134,17 @@ export const global = [
 5 Moron
 5 Linat-an
 5 Kiping
-5 Fig-leaf-wrapped cheese/Banon
+5 Fig-leaf-wrapped cheese/Banon/Goat cheese in chestnut leaves
 5 Hoja santa cheese
-1 Lettuce wraps/Lettuce wrap; Grape leaves; Rice dumplings; Banana leaf rice/Banana leaf fish; Nasi lemak; Stuffed cabbage rolls; Vine leaves
-2 Pandan chicken/Gai hor bai toey; San choy bow/San choi bao; Baked fish in banana leaf/Fish in banana leaf; Cabbage wraps; Sticky rice in banana leaf; Collard wraps; Chicken lettuce wraps; Lotus leaf rice/Lotus leaf chicken; Betel leaf wraps; Dolmathes
+1 Lettuce wraps/Lettuce wrap; Grape leaves; Stuffed cabbage rolls; Vine leaves
+2 Pandan chicken/Gai hor bai toey/Chicken in pandan leaf; San choy bow/San choi bao; Baked fish in banana leaf/Fish in banana leaf; Cabbage wraps; Sticky rice in banana leaf; Collard wraps; Chicken lettuce wraps; Lotus leaf rice/Lotus leaf chicken; Betel leaf wraps; Dolmathes
 3 Bibingka; Karimeen pollichathu; Meen pollichathu; Nem chua; Otah; Quimbolito/Quimbolitos; Bollo limpio; Sasadango; Envueltos; Tamales de elote; Chakka ada; Pachamanca; Curanto; Hangi; Nasi timbel; Buntil; Nasi krawu; Mok pa; Guatemalan paches/Paches; Maito; Ayampaco; Bánh ú/Banh u; Bánh giò/Banh gio; Kudumu/Kudumbu
-3 Banh tet/Bánh tét; Pasteles; Hallaca/Hallacas; Humita/Humitas; Laulau; Patrode/Patra/Alu vadi/Pathrode; Paturi/Patrani machi/Paturi maach/Ilish paturi; Suman; Kashiwa mochi; Sakura mochi; Cochinita pibil; Chuchitos; Corundas; Nacatamal/Nacatamales; Uchepos; Bo la lot/Bò lá lốt/Cha la lot; Miang kham/Miang; Kakinoha sushi/Persimmon leaf sushi; Moi moi/Moin moin/Moyin moyin; Lahana sarması/Lahana sarmasi; Sarmale; Kåldolmar/Kaldolmar; Krautwickel/Kohlrouladen; Holishkes; Malfouf/Mahshi malfouf; Khao tom mud; Khanom sai sai; Fish amok/Amok trey/Amok; Paan; Dolmadakia; Beggar's chicken; Pepes; Grilled beef in betel leaf
+3 Banh tet/Bánh tét; Pasteles; Hallaca/Hallacas; Humita/Humitas; Laulau; Patrode/Patra/Alu vadi/Pathrode; Paturi/Patrani machi/Paturi maach/Ilish paturi; Suman; Kashiwa mochi; Sakura mochi/Mochi; Cochinita pibil; Chuchitos; Corundas; Nacatamal/Nacatamales; Uchepos; Bo la lot/Bò lá lốt/Cha la lot; Miang kham/Miang; Kakinoha sushi/Persimmon leaf sushi; Moi moi/Moin moin/Moyin moyin; Lahana sarması/Lahana sarmasi; Sarmale; Kåldolmar/Kaldolmar; Krautwickel/Kohlrouladen; Holishkes; Malfouf/Mahshi malfouf; Khao tom mud; Khanom sai sai; Fish amok/Amok trey/Amok; Paan; Dolmadakia; Beggar's chicken; Pepes; Grilled beef in betel leaf
+1 Sushi/Sushi roll/Nori roll/Hand roll/Temaki
+2 Onigiri; Gimbap
+3 Swiss chard rolls; Tempeh; Lettuce wrapped burger; Kuih; Barbacoa; Salad rolls
+4 Nasi bakar; Haw mok; Sea bass in fig leaf; Stuffed lettuce; Perilla wrap
+5 Lamprais; Umu
 `,
   ),
   defineQuestion(
@@ -152,31 +154,25 @@ export const global = [
     `
 1 Kimchi/Kimchee
 1 Yogurt/Yoghurt/Yoghourt
-1 Sauerkraut
-1 Miso
+1 Sauerkraut/Fermented cabbage
 1 Kombucha
-1 Kefir
-1 Tempeh
-1 Sourdough/Sourdough bread
-1 Cheese
+1 Cheese/Parmesan/Cheddar
 1 Soy sauce/Soya sauce/Shoyu
-1 Pickles/Dill pickles
+1 Pickles/Dill pickles/Pickled vegetables/Preserved vegetables/Kosher pickles
 1 Beer
 1 Wine
-1 Vinegar
-1 Salami
-2 Natto
+2 Miso; Kefir/Fermented milk; Tempeh; Sourdough/Sourdough bread; Vinegar/Black vinegar/Balsamic vinegar; Salami; Champagne; Chilli sauce/Hot sauce; Blue cheese; Cider vinegar/Apple cider vinegar; Yakult; Olives; Pickled cabbage; Rice vinegar; Cider; Chocolate/Cacao/Cocoa; Coffee; Pepperoni; Tabasco; Natto
 2 Fish sauce/Nuoc mam/Nam pla
 2 Idli
 2 Dosa
 2 Gochujang
 2 Doenjang
-2 Stinky tofu/Chou doufu
+2 Stinky tofu/Chou doufu/Tofu/Fermented bean curd
 2 Crème fraîche/Creme fraiche
 2 Sour cream
 2 Buttermilk
 2 Sake
-2 Shrimp paste/Belacan/Terasi/Kapi/Bagoong
+2 Shrimp paste/Belacan/Terasi/Kapi/Bagoong/Belachan
 2 Worcestershire sauce
 2 Black tea/Pu-erh/Pu erh
 2 Fermented tofu/Furu/Doufu ru/Bean curd cheese
@@ -185,7 +181,7 @@ export const global = [
 3 Cheonggukjang
 3 Gundruk
 3 Kishk/Kashk
-3 Hákarl/Hakarl
+3 Hákarl/Hakarl/Shark
 3 Rakfisk
 3 Funazushi/Narezushi
 3 Jeotgal
@@ -256,10 +252,12 @@ export const global = [
 4 Ngari
 4 Hentak
 4 Garnatálg
-1 Bread; Champagne; Chilli sauce/Hot sauce; Blue cheese; Cider vinegar/Apple cider vinegar; Yakult; Olives; Kraut; Pickled cabbage
+1 Bread; Kraut
 2 Whisky; Greek yogurt/Greek yoghurt; Gherkins; Chorizo; Vodka; Rum; Pickled radish/Danmuji; Ginger beer; Tea; Bean paste/Soybean paste; Pizza dough; Marmite; Vegemite; Cottage cheese; Soju; Rye bread; Tequila; Pickled herring; Dosa batter; Cream cheese; Rice wine; Yoghurt drink; Pickled onions
-3 Tongba; Fermented fish; Achaar/Achar; Tuak; Kisra; Uji; Togwa; Panettone; Brem; Nham; Salgam/Şalgam; Lambic; Khaman; Umqombothi; Sikhae; Gajami sikhae; Rice vinegar; Douzhi; Dahi; Pickled turnip/Torshi/Turshi; Takuan; Ntoba mbodi; Fufu; Ryazhenka; Clabber; Sinamak; Fermented shrimp; Pickled garlic; Fermented honey; Cassava bread; Lahoh; Hoppers; Jalebi; Palm wine; Tuba; Toddy
-3 Kvass; Injera; Douchi/Fermented black beans; Surströmming/Surstromming; Skyr; Amazake; Makgeolli; Tepache; Garum; Zha cai/Zhacai; Pao cai/Paocai; Mead; Kenkey; Black garlic; Sauerteig; Kefir water/Water kefir; Beetroot kvass/Beet kvass; Ayran; Curtido; Giardiniera; Vanilla; Suan cai/Pickled mustard greens; Tamari; Cultured butter; Baijiu; Mirin; Quark; Summer sausage; Prosciutto; Labneh; Fermented chilli; Preserved lemon; Cider; Chocolate/Cacao; Coffee; Pepperoni; Tabasco; Ssamjang
+3 Tongba; Fermented fish; Achaar/Achar; Tuak; Kisra; Uji; Togwa; Panettone; Brem; Nham; Salgam/Şalgam; Lambic; Khaman; Umqombothi; Sikhae; Gajami sikhae; Douzhi; Dahi; Pickled turnip/Torshi/Turshi; Takuan; Ntoba mbodi; Fufu; Ryazhenka; Clabber; Sinamak; Fermented shrimp; Pickled garlic; Fermented honey; Cassava bread; Lahoh; Hoppers; Jalebi; Palm wine; Tuba; Toddy
+3 Kvass; Injera; Douchi/Fermented black beans/Black bean; Surströmming/Surstromming; Skyr; Amazake; Makgeolli; Tepache; Garum; Zha cai/Zhacai; Pao cai/Paocai; Mead; Kenkey; Black garlic; Sauerteig; Kefir water/Water kefir/Tibicos; Beetroot kvass/Beet kvass; Ayran; Curtido; Giardiniera; Vanilla; Suan cai/Pickled mustard greens; Tamari; Cultured butter/Butter; Baijiu; Mirin; Quark; Summer sausage; Prosciutto; Labneh; Fermented chilli; Preserved lemon; Ssamjang
+3 Century egg; Capers; Jalapenos; Radish; Garlic; Beetroot; Carrots; Anchovies
+4 Garlic honey
 `,
   ),
   defineQuestion(
@@ -272,11 +270,7 @@ export const global = [
 1 Banana
 1 Papaya/Pawpaw
 1 Coconut
-1 Passion fruit/Passionfruit/Maracuya/Granadilla
-1 Guava
-1 Lychee/Litchi/Lichee
-1 Dragon fruit/Pitaya/Pitahaya
-2 Rambutan
+2 Passion fruit/Passionfruit/Maracuya/Granadilla; Guava/White guava; Lychee/Litchi/Lichee; Dragon fruit/Pitaya/Pitahaya; Lime; Fig; Date; Rambutan
 2 Mangosteen
 2 Durian
 2 Jackfruit/Jakfruit/Nangka
@@ -365,10 +359,13 @@ export const global = [
 5 Pond apple
 5 Chupa-chupa/South American sapote
 5 Soncoya
-1 Kiwi/Kiwi fruit; Lime; Fig; Date
+1 Kiwi/Kiwi fruit
 2 Persian lime; Key lime; Finger banana/Baby banana; Pink guava; Golden kiwi; Red banana; Green mango; Kumquat; Yellow passion fruit; Young coconut; Yellow dragon fruit
 3 Aguaje; Carissa/Natal plum; Mountain apple/Malay apple; Governor's plum; Hog plum; Guarana; Tucumã/Tucuma; Pepino; Pomarrosa; Kwai muk; Peach palm/Chontaduro/Pejibaye; Asam gelugor; Cajá-manga; Genipap; Cape fig; Wax jambu; Cotton fruit; Camachile/Guamuchil; Sea grape; Pandan fruit; Rukam; Aratiles; Yellow mombin; Bacaba; Kei apple; Cluster fig; Achacha/Achachairu; Imbe; Hala; Doum/Doum palm
-3 Custard apple/Cherimoya/Chirimoya; Sugar apple/Sweetsop/Atis; Breadfruit; Acerola/Barbados cherry; Salak/Snake fruit; Sapodilla/Chikoo/Chiku/Naseberry; Jamun/Java plum; Rose apple/Water apple/Wax apple/Jambu/Chomphu; Ackee/Akee; Noni; Langsat/Lanzones/Duku; Cashew apple; Mamey/Mamey sapote; Kiwano/Horned melon; Physalis/Cape gooseberry/Golden berry; Strawberry guava; Cacao; Feijoa/Pineapple guava; Loquat; Prickly pear; Sweet granadilla; Tamarillo/Tree tomato; Alphonso mango; Banana passionfruit/Curuba
+3 Custard apple/Cherimoya/Chirimoya; Sugar apple/Sweetsop/Atis; Breadfruit; Acerola/Barbados cherry; Salak/Snake fruit; Sapodilla/Chikoo/Chiku/Naseberry/Ciku; Jamun/Java plum; Rose apple/Water apple/Wax apple/Jambu/Chomphu; Ackee/Akee; Noni; Langsat/Lanzones/Duku; Cashew apple; Mamey/Mamey sapote; Kiwano/Horned melon; Physalis/Cape gooseberry/Golden berry; Strawberry guava; Cacao; Feijoa/Pineapple guava; Loquat; Prickly pear; Sweet granadilla; Tamarillo/Tree tomato; Alphonso mango; Banana passionfruit/Curuba
+2 Pomegranate; Watermelon; Orange; Melon; Lemon; Grapefruit; Honeydew; Cantaloupe
+3 Persimmon; Tangerine; Mandarin; Jujube; Sugarcane; Blood orange
+4 Sapote; Tomatillo; Buddha's hand; Finger lime
 `,
   ),
   defineQuestion(
@@ -381,10 +378,8 @@ export const global = [
 1 Beef Wellington/Wellington
 1 Eggs Benedict/Benedict
 1 Pavlova
-1 Peach Melba/Peche Melba/Pêche Melba
 1 Sandwich
-1 Nachos
-2 Beef Stroganoff/Stroganoff
+2 Peach Melba/Peche Melba/Pêche Melba; Nachos; General Tso's chicken/General Tso; Victoria sandwich; Reese's peanut butter cups/Reese's; German chocolate cake; Dr Pepper; Bloody Mary; Tootsie roll; Earl grey tea; McDonald's; Beef Stroganoff/Stroganoff
 2 Graham cracker
 2 Fettuccine Alfredo/Alfredo
 2 Oysters Rockefeller
@@ -442,11 +437,13 @@ export const global = [
 5 Prinsesstårta
 5 Eggs Hussarde
 5 Sole Walewska
-1 General Tso's chicken/General Tso; Victoria sandwich; Reese's peanut butter cups/Reese's; German chocolate cake; Dr Pepper; Bloody Mary; Tootsie roll; Earl grey tea; McDonald's
 2 Alfredo sauce; Kaiser roll; Tom Collins; Lindt; Cadbury; Ferrero Rocher; Mars bar; Hershey; Chicken a la king; Heinz ketchup; Cherry Garcia; McIntosh apple; Sloppy joe; Tatin
 3 Fool's gold loaf; Hoppin' John; Chicken Marengo; Conference pear; Lane cake; Prince Regent torte/Prinzregententorte; St Honore; Omelette mere poulard; Rigo jancsi/Rigó Jancsi; Gundel pancake/Gundel palacsinta; Zuppa pavese; Sacripantina; Pasta alla Norma; Bismarck; Fürst-Pückler; Bauru; Chicken Maryland; Parker House roll; Eggs Neptune; Robert E Lee cake; Bobby Burns; Karađorđeva šnicla/Karadjordjeva snicla/Karadjordje; Malakoff; Pio nono/Pionono; Wallenbergare; Olivier salad/Salade Olivier; Beef Oscar; Brigadeiro; Barros Luco; Chicken Francese; Leibniz biscuit; Guinness
-3 Lamington; Salisbury steak; Tarte Tatin; Melba toast; Battenberg cake/Battenberg; Garibaldi biscuit/Garibaldi; Sachertorte/Sacher torte/Sacher; Bananas Foster; Chateaubriand; Carpaccio; Bellini; Madeleine; Chicken Tetrazzini/Tetrazzini; Tournedos Rossini/Rossini; Macadamia nut; Boysenberry; Loganberry; Bing cherry; Dongpo pork/Dong po rou; Beef Carpaccio; Bismarck herring; German's chocolate; Frangipane; Omelette Arnold Bennett; Woolton pie; Dom Perignon; Lorne sausage; Gibson; Sally Lunn/Sally Lunn bun; Harvey Wallbanger; Bramley apple; Anna potatoes; Parmentier; Bath Oliver; Queen Anne cherries; Bloody Caesar; Bartlett pear; Hass avocado; Oh Henry; Birds custard; Kung pao chicken/Gong bao chicken; Mapo tofu/Ma po tofu; Alphonso mango; Ramly burger; Roti John; Takuan; Lao Gan Ma; Tunday kebab; Kinpira gobo; Ledikeni
+3 Lamington; Salisbury steak; Tarte Tatin; Melba toast; Battenberg cake/Battenberg; Garibaldi biscuit/Garibaldi; Sachertorte/Sacher torte/Sacher; Bananas Foster; Chateaubriand; Carpaccio; Bellini; Madeleine; Chicken Tetrazzini/Tetrazzini; Tournedos Rossini/Rossini/Beef Rossini; Macadamia nut; Boysenberry; Loganberry; Bing cherry; Dongpo pork/Dong po rou; Beef Carpaccio; Bismarck herring; German's chocolate; Frangipane; Omelette Arnold Bennett; Woolton pie; Dom Perignon; Lorne sausage; Gibson; Sally Lunn/Sally Lunn bun; Harvey Wallbanger; Bramley apple; Anna potatoes; Parmentier; Bath Oliver; Queen Anne cherries; Bloody Caesar; Bartlett pear; Hass avocado; Oh Henry; Birds custard; Kung pao chicken/Gong bao chicken; Mapo tofu/Ma po tofu; Alphonso mango; Ramly burger; Roti John; Takuan; Lao Gan Ma; Tunday kebab; Kinpira gobo; Ledikeni
 4 Sister Song's fish soup/Song Sao fish soup; Cha ca La Vong; Lai tangyuan; Zhong dumplings; Goubuli baozi; Fuqi feipian; Ayam Kapitan
+2 Napoleon; Ben and Jerry's; Heinz; Kellogg's; Dubos torte
+3 Pringles; Clementine; Wendy's; Toblerone; Jack Daniels; Johnnie Walker; Captain Morgan
+4 Bibb lettuce; Princess cake; Mary Jane; Hot brown
 `,
   ),
   defineQuestion(
@@ -454,17 +451,13 @@ export const global = [
     "Name an edible flower.",
     "Lavender",
     `
-1 Rose
+1 Rose/Red rose
 1 Lavender
 1 Hibiscus
-1 Nasturtium
-1 Violet
 1 Chamomile
 1 Dandelion
 1 Sunflower
-1 Squash blossom/Courgette flower/Zucchini flower/Pumpkin flower
-1 Elderflower
-2 Borage
+2 Nasturtium; Violet; Squash blossom/Courgette flower/Zucchini flower/Pumpkin flower; Elderflower; Hibiscus tea; Rosemary flower; Basil flower; Borage
 2 Pansy/Viola
 2 Jasmine
 2 Marigold
@@ -528,10 +521,12 @@ export const global = [
 5 Kewra/Pandanus flower
 5 Night-blooming cereus
 5 Mexican tarragon flower
-1 Hibiscus tea; Rosemary flower; Basil flower
 2 Camomile; Rose petals; Pumpkin blossom; Zucchini blossom; Elderberry flower
 3 Oregano flower; Cattail; Johnny jump up/Johnny-jump-up/Heartsease; Electric daisy/Szechuan button/Buzz button; Cowslip; Dendrobium; Quince blossom; Citrus blossom; Neem flower; Dame's rocket; Gem marigold; Lemon marigold; Feijoa flower; Papaya flower; Ume; Sweet william; Woodruff; Chervil flower; Kale flower; Cucumber flower; Scarlet runner bean flower/Runner bean flower/Bean flower; Hawthorn/Hawthorn blossom; Musk mallow; Fireweed; Catmint; Bellflower/Campanula; Tiger lily; Yellow chrysanthemum; Peach blossom; Rose of sharon; Safflower
-3 Calendula/Pot marigold; Chive blossom/Chive flower; Cornflower; Daylily; Orange blossom; Lilac; Bee balm/Bergamot; Clover/Red clover; Osmanthus; Saffron crocus/Saffron; Artichoke; Caper/Capers; Clove/Cloves; Banana blossom/Banana flower; Fennel flower; Carnation; Geranium; Begonia; Snapdragon; Thyme flower; Mint flower; Dahlia; Coriander flower; Hops; Lemon balm; Dill flower; Sage flower; Radish flower; Chicory/Chicory flower; Thistle; Passionflower; Wild rose; Echinacea; Evening primrose; Phlox; Yarrow
+3 Calendula/Pot marigold; Chive blossom/Chive flower; Cornflower; Daylily; Orange blossom; Lilac; Bee balm/Bergamot; Clover/Red clover; Osmanthus; Saffron crocus/Saffron/Crocus; Artichoke; Caper/Capers; Clove/Cloves; Banana blossom/Banana flower; Fennel flower; Carnation; Geranium; Begonia; Snapdragon; Thyme flower; Mint flower; Dahlia; Coriander flower; Hops; Lemon balm; Dill flower; Sage flower; Radish flower; Chicory/Chicory flower; Thistle; Passionflower; Wild rose; Echinacea; Evening primrose; Phlox; Yarrow
+2 Orchid
+3 Poppy; Allium; Vanilla
+4 Impatiens; Freesia; Petunia; Forget me not; Bougainvillea; Aster; Lemon verbena; Camellia
 `,
   ),
   defineQuestion(
@@ -546,12 +541,8 @@ export const global = [
 1 Nutmeg
 1 Turmeric
 1 Ginger
-1 Clove/Cloves
 1 Chili powder/Chilli powder/Chili
-1 Cayenne
-1 Saffron
-1 Garlic powder
-2 Cardamom/Cardamon/Elaichi
+2 Clove/Cloves; Cayenne; Saffron; Garlic powder; Onion powder; Oregano; Mixed spice; Basil; Vanilla bean; Cardamom/Cardamon/Elaichi
 2 Coriander seed/Coriander
 2 Star anise
 2 Allspice/Pimento
@@ -577,7 +568,7 @@ export const global = [
 3 Cubeb/Cubeb pepper
 3 Annatto/Achiote
 3 Sansho
-3 Shichimi togarashi/Shichimi
+3 Shichimi togarashi/Shichimi/Togarashi
 3 Kokum
 3 Anardana
 3 Black lime/Loomi/Dried lime
@@ -619,10 +610,13 @@ export const global = [
 5 Andaliman
 5 Tirphal/Teppal
 5 Lakadong turmeric
-1 Chilli/Chilli flakes/Chili flakes/Red pepper flakes; Salt; Onion powder; Ground ginger; Oregano; Mixed spice; Turmeric powder; Basil
+1 Chilli/Chilli flakes/Chili flakes/Red pepper flakes; Salt/Sea salt; Ground ginger; Turmeric powder
 2 Chilli pepper; Garlic; Cajun/Cajun seasoning/Cajun spice; Bay leaf/Bay leaves; Pumpkin spice/Pumpkin pie spice; Old bay; Green cardamom; Cumin seed; Mustard powder; Chipotle/Chipotle powder; Lemon pepper; Everything bagel seasoning; Taco seasoning; Celery salt; Rosemary; Thyme; Jerk seasoning; Garlic salt; Sage; Black sesame; Dill; Madras curry powder; Italian seasoning; Sweet paprika; Cinnamon stick; Lemongrass; Onion salt; Paprika powder
-3 Quatre epices/Quatre épices; Szechuan peppercorn; Dried mint; Piment d'espelette/Espelette; Vadouvan; Khmeli suneli; Saunf; Shah jeera/Black caraway; Suya spice/Yaji; Sambar powder; Mitmita; Tasmanian pepperberry/Pepperberry; Kampot pepper/Kampot; Sarawak pepper; Tellicherry pepper/Tellicherry; Safflower; Barberry; Wild fennel pollen/Fennel pollen; Angelica; Bay; Poudre de colombo/Colombo; Dried shiso/Yukari; Guajillo; File powder/Filé powder/Gumbo file; Lemon peel; Sand ginger; Dried orange peel; Blue fenugreek/Utskho suneli; Vanilla bean
+3 Quatre epices/Quatre épices; Szechuan peppercorn; Dried mint; Piment d'espelette/Espelette; Vadouvan; Khmeli suneli; Saunf; Shah jeera/Black caraway; Suya spice/Yaji; Sambar powder; Mitmita; Tasmanian pepperberry/Pepperberry; Kampot pepper/Kampot; Sarawak pepper; Tellicherry pepper/Tellicherry; Safflower; Barberry; Wild fennel pollen/Fennel pollen; Angelica; Bay; Poudre de colombo/Colombo; Dried shiso/Yukari; Guajillo; File powder/Filé powder/Gumbo file; Lemon peel; Sand ginger; Dried orange peel; Blue fenugreek/Utskho suneli
 3 Mace; Sumac; Caraway; Juniper/Juniper berry; Celery seed; Dill seed; Nigella/Kalonji/Black seed/Black cumin; Asafoetida/Hing; Pink peppercorn; Ras el hanout; Berbere; Ajwain/Carom/Bishop's weed; Black mustard/Yellow mustard; Chaat masala; Green peppercorn; Dukkah; Gochugaru; Tajin/Tajín; Makrut lime; Marjoram; Rose petals; Orange peel/Dried tangerine peel/Chenpi; Fenugreek/Methi; Galangal; Fenugreek seed; Licorice/Liquorice/Licorice root; Tandoori masala; Ceylon cinnamon; Lavender; Ancho/Ancho chile
+2 Jerk; Curry leaf; Sichuan peppercorn; Star aniseed
+3 Wasabi; Horseradish; Harissa; MSG; Barbecue rub; Steak seasoning
+4 Black salt
 `,
   ),
   defineQuestion(
@@ -632,15 +626,11 @@ export const global = [
     `
 1 Jalapeño/Jalapeno
 1 Habanero
-1 Cayenne
-1 Bird's eye/Birds eye/Thai chili/Thai chilli/Bird's eye chili
+1 Bird's eye/Birds eye/Thai chili/Thai chilli/Bird's eye chili/Cili padi
 1 Scotch bonnet
-1 Serrano
-1 Ghost pepper/Bhut jolokia/Naga jolokia
+1 Ghost pepper/Bhut jolokia/Naga jolokia/Naga
 1 Carolina Reaper
-1 Chipotle
-1 Poblano
-2 Ancho
+2 Cayenne; Serrano; Chipotle; Poblano; Scorpion; Finger chilli/Finger chili; Paprika; Ancho
 2 Anaheim
 2 Piri piri/Peri peri/African bird's eye
 2 Padrón/Padron/Pimientos de Padrón
@@ -734,11 +724,14 @@ export const global = [
 5 Aji Chombo
 5 Wild Brazil
 5 Siling demonyo
-1 Chili/Red chilli/Green chilli/Red chili/Green chili; Bell pepper/Sweet pepper/Capsicum; Reaper; Scorpion; Finger chilli/Finger chili; Paprika
+1 Chili/Red chilli/Green chilli/Red chili/Green chili; Bell pepper/Sweet pepper/Capsicum/Yellow pepper; Reaper
 2 Hot wax; Red jalapeño; Hatch green chile; Indian green chilli; Korean chilli/Cheongyang; Calabrian/Calabrian chili; Hot cherry; Romano; Ramiro
 3 Cobanero/Cobán; Fish pepper; Black pearl; Chile japones/Japones; NuMex twilight/Twilight; Bolivian rainbow; Aji pineapple; Brazilian starfish; Aji colorado; Purple jalapeno; Bulgarian carrot; Sugar rush peach/Sugar rush; Tepin; Jwala/Pusa jwala; Aji cito; Jamaican hot; Buena mulata; Cow horn; Aji benito; Hinkelhatz; Mad hatter; Sheepnose; Lombok; Manganji; Fushimi; Cascabella; Aci sivri; Chocolate bhutlah; Barrackpore; Alma paprika; Giant marconi; Chawa; Super chili; Joe's long; Brain strain; Garden salsa; Medusa; Hot lemon; Aurora; Rooster spur
-3 Chile de arbol/Chile de árbol/Arbol; Guajillo; Pasilla; Cascabel; Fresno; Hungarian wax; Aleppo; Trinidad Scorpion/Trinidad Moruga Scorpion; Datil; Espelette/Piment d'Espelette; Aji amarillo/Ají amarillo; Rocoto/Locoto; Mulato; Chiltepin/Chiltepín; Pequin/Piquin; Guindilla; Sichuan facing heaven/Chao tian jiao/Facing heaven; Pepper X; Dragon's breath; Komodo dragon; Dundicut; California chile; New Mexico chile; Infinity; Friggitello; Italian long hot/Long hot; Red savina; Chile negro; Santa Fe grande; Cherry bomb; Apache; Chocolate habanero; Ring of fire; Prairie fire; Trinidad perfume; Jalafuego; White habanero; Naga morich; Goat's horn; Marconi; Nagabon; Prik chi fa; Cabe keriting; Cabe merah
+3 Chile de arbol/Chile de árbol/Arbol; Guajillo; Pasilla; Cascabel; Fresno; Hungarian wax; Aleppo; Trinidad Scorpion/Trinidad Moruga Scorpion/Moruga scorpion; Datil; Espelette/Piment d'Espelette; Aji amarillo/Ají amarillo; Rocoto/Locoto; Mulato; Chiltepin/Chiltepín; Pequin/Piquin; Guindilla; Sichuan facing heaven/Chao tian jiao/Facing heaven; Pepper X; Dragon's breath; Komodo dragon; Dundicut; California chile; New Mexico chile; Infinity; Friggitello; Italian long hot/Long hot; Red savina; Chile negro; Santa Fe grande; Cherry bomb; Apache; Chocolate habanero; Ring of fire; Prairie fire; Trinidad perfume; Jalafuego; White habanero; Naga morich; Goat's horn; Marconi; Nagabon; Prik chi fa; Cabe keriting; Cabe merah
 4 Santaka; Prik yuak; Sannam; Prik jinda; Habanada; Gundu
+3 Sichuan chilli; Indian chilli; Mexican chilli
+4 Dutch chilli/Holland; Ornamental; Aji
+5 Cachucha
 `,
   ),
 ];

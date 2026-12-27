@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { bad, rateLimited } from "@/server/http";
-import { cleanName, cleanPlayerId, duelInfo, rematch, validId } from "@/server/duel";
+import { cleanName, cleanPlayerId, cleanSeen, duelInfo, rematch, validId } from "@/server/duel";
 import { duelsAvailable } from "@/server/duelStore";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest, ctx: Ctx) {
   const player = cleanPlayerId(body?.player);
   if (!player) return bad("Bad request");
   try {
-    const next = await rematch(id, player, cleanName(body.name));
+    const next = await rematch(id, player, cleanName(body.name), cleanSeen(body.seen));
     return next ? Response.json(await duelInfo(next, player)) : bad("No such duel.", 404);
   } catch (err) {
     console.error("[truffillion] rematch failed:", err);

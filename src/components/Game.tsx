@@ -6,7 +6,7 @@ import { sound } from "@/game/audio";
 import { dayNumber, formatCountdown, msUntilNextDay } from "@/game/calendar";
 import { Engine, type Sfx } from "@/game/render/engine";
 import {
-  computeStats, loadPrefs, loadProgress, playerId, recordResult, saveProgress, savePrefs,
+  computeStats, loadPrefs, loadProgress, playerId, recordResult, rememberPrompts, saveProgress, savePrefs,
   type DayProgress, type Prefs,
 } from "@/game/storage";
 import {
@@ -165,6 +165,10 @@ export default function Game() {
   /* ------------------------------ flow ------------------------------- */
 
   const current = progress ? progress.answers.length : 0;
+
+  useEffect(() => {
+    if (phase === "question") rememberPrompts(questions.map((q) => q.prompt));
+  }, [phase, questions]);
 
   const showQuestion = useCallback(
     (p: DayProgress) => {
@@ -343,6 +347,7 @@ export default function Game() {
               <div className="font-pixel text-[7px] sm:text-[8px] text-[#d9c9a3] px-shadow mt-1 uppercase">{LAYERS[layer].name}</div>
             </div>
             <button
+              onMouseDown={(e) => e.preventDefault()} // keep the cursor in the answer box, or the next space would unmute
               onClick={toggleSound}
               className="pointer-events-auto px-btn px-btn-dark px-btn-icon"
               aria-label={prefs.sound ? "Mute sound" : "Unmute sound"}

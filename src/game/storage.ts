@@ -82,6 +82,15 @@ export function playerId(): string {
   return id;
 }
 
+/** Prompts played lately, oldest first, so new duels can steer clear of them. */
+export function seenPrompts(): string[] {
+  return read<string[]>("seen", []);
+}
+
+export function rememberPrompts(prompts: string[]) {
+  write("seen", [...seenPrompts().filter((p) => !prompts.includes(p)), ...prompts].slice(-80));
+}
+
 export interface Stats {
   played: number;
   streak: number;

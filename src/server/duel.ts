@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { BANK, type BankQuestion } from "@/game/bank";
+import { BANK, mixed, type BankQuestion } from "@/game/bank";
 import {
   DUEL_DEFAULT_ROUNDS, DUEL_DEFAULT_SECONDS, DUEL_MAX_ANSWERS, DUEL_MAX_PLAYERS, DUEL_ROUND_OPTIONS, DUEL_SECONDS_OPTIONS,
   duelStage, pickAvatar, type DuelAnswer, type DuelInfo, type DuelResult, type DuelScore,
@@ -26,23 +26,30 @@ export function validId(id: unknown): id is string {
  */
 const SEED_SPAN = 2 ** 31;
 const FIRST_BANK_SIZE = 20; // duels from before sizes were recorded
-export function newSeed(): number {
+const UNMIXED_BANK_SIZE = 96; // duels up to here drew their prompts without mixing the kinds
+function newSeed(): number {
   return BANK.length * SEED_SPAN + (randomBytes(4).readUInt32BE() >>> 1);
 }
 
 /** The duel's prompts. Fewer rounds is a prefix of more, so round i is the same question either way. */
 export function duelQuestions(seed: number, rounds: number): BankQuestion[] {
   const size = Math.max(FIRST_BANK_SIZE, Math.floor(seed / SEED_SPAN));
-  return shuffle(BANK.slice(0, size), mulberry32(seed ^ 0x5eed)).slice(0, rounds);
+  const deck = shuffle(BANK.slice(0, size), mulberry32(seed ^ 0x5eed));
+  return size > UNMIXED_BANK_SIZE ? mixed(deck, rounds) : deck.slice(0, rounds);
 }
 
-/** A seed for a rematch: the draw, out of a few, that repeats the fewest of the last duel's prompts. */
-function freshSeed(last: DuelRow): number {
-  const used = new Set(duelQuestions(last.seed, last.rounds).map((q) => q.id));
-  let best = { seed: 0, repeats: Infinity };
-  for (let i = 0; i < 30 && best.repeats > 0; i++) {
+/** Prompts a player has had lately, as their browser remembers them: oldest first. */
+export function cleanSeen(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && x.length <= 200).slice(-80) : [];
+}
+
+/** The seed, out of plenty, whose prompts were seen least and longest ago. */
+export function freshSeed(rounds: number, seen: string[]): number {
+  const age = new Map(seen.map((prompt, i) => [prompt, i + 1])); // higher = more recent
+  let best = { seed: newSeed(), repeats: Infinity };
+  for (let i = 0; i < 200 && best.repeats > 0; i++) {
     const seed = newSeed();
-    const repeats = duelQuestions(seed, last.rounds).filter((q) => used.has(q.id)).length;
+    const repeats = duelQuestions(seed, rounds).reduce((sum, q) => sum + (age.get(q.prompt) ?? 0), 0);
     if (repeats < best.repeats) best = { seed, repeats };
   }
   return best.seed;
@@ -52,7 +59,7 @@ function freshSeed(last: DuelRow): number {
  * The rematch of a duel: the first player to ask creates it (and hosts it), everyone after
  * joins it. If that one has been played too, this moves on to its rematch.
  */
-export async function rematch(id: string, playerId: string, name: string): Promise<string | null> {
+export async function rematch(id: string, playerId: string, name: string, seen: string[]): Promise<string | null> {
   const store = duelStore();
   for (;;) {
     const [row, lobby] = await Promise.all([store.get(id), store.lobby(id)]);
@@ -61,7 +68,8 @@ export async function rematch(id: string, playerId: string, name: string): Promi
     if (!next) {
       const fresh = newDuelId();
       const now = Date.now();
-      await store.create({ id: fresh, seed: freshSeed(row), rounds: row.rounds, seconds: row.seconds });
+      const last = duelQuestions(row.seed, row.rounds).map((q) => q.prompt);
+      await store.create({ id: fresh, seed: freshSeed(row.rounds, [...seen, ...last]), rounds: row.rounds, seconds: row.seconds });
       await store.touch(fresh, [{ playerId, name, kind: "host", at: now }]);
       next = (await store.settle(id, "next", now, fresh)).name;
       if (next === fresh) return fresh;
