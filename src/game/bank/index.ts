@@ -11,7 +11,11 @@ import { everyday } from "./everyday";
 import { looks } from "./looks";
 import { culture } from "./culture";
 import { basics } from "./basics";
-import { wordplay } from "./wordplay";
+import { occasions } from "./occasions";
+import { flavours } from "./flavours";
+import { oddities } from "./oddities";
+import { moods } from "./moods";
+import { moreWordplay, wordplay } from "./wordplay";
 import type { BankQuestion } from "./types";
 
 export type { BankQuestion, BankAnswer, CuratedTier } from "./types";
@@ -21,12 +25,21 @@ const LOOSE_BEFORE = new Set([
   ...everyday.map((q) => q.id),
   "on-stick", "smelly-food", "spicy-food", "crunchy-food", "layered-food", "stuffed-food", "chewy-food", "jiggly-food",
   "luxury-food", "made-with-milk", "eat-with-hands", "dip-in-chocolate", "salad-ingredient", "hated-food",
+  ...occasions.map((q) => q.id),
+  ...moods.map((q) => q.id).filter((id) => id !== "food-emoji"),
+  ...flavours.map((q) => q.id).filter((id) => !id.endsWith("-flavour")),
+  "allergy", "brown-food", "round-food", "salty-food", "bad-breath",
 ]);
 /** Brands, which people name along with a flavour or a branch. */
-const LOOSE_EITHER = new Set(["fizzy-drink", "fast-food-chain", "supermarket", "sweet-candy"]);
-for (const q of [...everyday, ...looks, ...basics, ...culture]) {
+const LOOSE_EITHER = new Set(["fizzy-drink", "fast-food-chain", "supermarket", "sweet-candy", "food-brand", "alcohol-brand"]);
+/** Word lists and names, where borrowing a food's other names makes no sense. */
+const NO_BORROWING = new Set([
+  "food-mascot", "named-like-food", "food-title", "taste-word", "eating-word", "measure-word", "knife-or-prep", "menu-word",
+  "kitchen-appliance", "on-table",
+]);
+for (const q of [...everyday, ...looks, ...basics, ...culture, ...occasions, ...flavours, ...oddities, ...moods]) {
   q.extra = LOOSE_EITHER.has(q.id) ? "either" : LOOSE_BEFORE.has(q.id) ? "before" : undefined;
-  q.borrows = !culture.includes(q) || LOOSE_EITHER.has(q.id);
+  q.borrows = (!culture.includes(q) && !NO_BORROWING.has(q.id)) || LOOSE_EITHER.has(q.id);
 }
 
 /**
@@ -39,11 +52,16 @@ const written: BankQuestion[] = [
   ...asia,
   ...everyday, ...looks, ...culture, ...basics,
 ];
-export const BANK: BankQuestion[] = [...written, ...wordplay(written)];
+const added: BankQuestion[] = [...occasions, ...flavours, ...oddities, ...moods];
+const games = wordplay(written, added);
+const moreGames = moreWordplay([...written, ...added]);
+export const BANK: BankQuestion[] = [...written, ...games, ...added, ...moreGames];
 
 /** What sort of question each one is, so a game can mix them. */
 const KINDS = new Map<BankQuestion, string>();
-for (const [kind, list] of Object.entries({ everyday, looks, culture, basics, wordplay: BANK.slice(written.length) }))
+for (const [kind, list] of Object.entries({
+  everyday, looks, culture, basics, wordplay: [...games, ...moreGames], occasions, flavours, oddities, moods,
+}))
   for (const q of list) KINDS.set(q, kind);
 const kindOf = (q: BankQuestion) =>
   KINDS.get(q) ?? (/\b(dish|dessert|curry|noodle|street food|hawker)\b/i.test(q.prompt) ? "world" : "types");

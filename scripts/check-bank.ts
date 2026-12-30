@@ -24,7 +24,7 @@ for (const q of BANK) {
       else if (hit.answer !== a) problems.push(`${q.id}: "${name}" counts as "${hit.answer.canon}", not "${a.canon}"`);
     }
     const sk = skeleton(normalize(a.canon));
-    if (seen.has(sk) && !DISTINCT.has(a.canon) && !/^starts-with|-letters?$/.test(q.id)) problems.push(`${q.id}: "${a.canon}" repeats "${seen.get(sk)}"`);
+    if (seen.has(sk) && !DISTINCT.has(a.canon) && !/^starts-with|^ends-with|-letters?$/.test(q.id)) problems.push(`${q.id}: "${a.canon}" repeats "${seen.get(sk)}"`);
     seen.set(sk, a.canon);
     const rest = { ...q, answers: q.answers.filter((x) => x !== a) };
     if (process.argv.includes("--near")) {

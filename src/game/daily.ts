@@ -10,6 +10,7 @@ const EPOCHS = [
   { from: 1, size: 20 },
   { from: 10, size: 96 },
   { from: 12, size: 179 },
+  { from: 15, size: 260 },
 ];
 /** From this day on, one dig never leans on a single kind of question. */
 const MIXED_FROM = 12;

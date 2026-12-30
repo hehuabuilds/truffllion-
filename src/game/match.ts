@@ -70,21 +70,23 @@ function variants(norm: string, extra: readonly string[] = []): string[] {
   return [...out].filter(Boolean);
 }
 
-function levenshtein(a: string, b: string, max: number): number {
+/** Slips between two words: a letter missed, added, changed or, as in "slamon", swapped with the next. */
+function slips(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
-  const prev = new Array(b.length + 1);
-  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  let older: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
-    let diag = prev[0];
-    prev[0] = i;
-    let rowMin = prev[0];
+    const row = [i];
+    let rowMin = i;
     for (let j = 1; j <= b.length; j++) {
-      const tmp = prev[j];
-      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diag = tmp;
-      if (prev[j] < rowMin) rowMin = prev[j];
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, older[j - 2] + 1);
+      row.push(d);
+      if (d < rowMin) rowMin = d;
     }
     if (rowMin > max) return max + 1;
+    older = prev;
+    prev = row;
   }
   return prev[b.length];
 }
@@ -211,7 +213,7 @@ function plausibleTypo(a: IndexEntry, b: IndexEntry, d: number): boolean {
   return a.words.every((w, i) => {
     const size = Math.max(w.length, b.words[i].length);
     const max = size <= 4 ? 1 : size <= 7 ? 2 : 3;
-    return levenshtein(w, b.words[i], max) <= max;
+    return slips(w, b.words[i], max) <= max;
   });
 }
 
@@ -271,7 +273,7 @@ export function matchAnswer(q: BankQuestion, raw: string): MatchResult | null {
     if (tol === 0) continue;
     const typed = { key: sk, first: v[0], words: wordsOf(v) };
     for (const e of idx.entries) {
-      const d = levenshtein(sk, e.key, Math.min(tol, tolerance(e.key.length)));
+      const d = slips(sk, e.key, Math.min(tol, tolerance(e.key.length)));
       if (d > Math.min(tol, tolerance(e.key.length)) || !plausibleTypo(typed, e, d)) continue;
       if (d < bestD) {
         bestD = d;
